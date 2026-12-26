@@ -14,12 +14,12 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.5.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.6.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
 ![Providers](https://img.shields.io/badge/provider_presets-20%2Bcustom-8957e5?style=flat-square)
-![Integrations](https://img.shields.io/badge/plugin_integrations-19-d29922?style=flat-square)
-![Skills](https://img.shields.io/badge/skills-53-0a7ea4?style=flat-square)
+![Integrations](https://img.shields.io/badge/plugin_integrations-38-d29922?style=flat-square)
+![Skills](https://img.shields.io/badge/skills-80-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-12-cf222e?style=flat-square)
 
 [✨ Highlights](#-highlights) · [🎬 Demo](#-a-conversation) · [🚀 Quick start](#-quick-start) · [🤖 Models](#-supported-models) · [🧩 Features](#-features) · [🔌 Plugins](#-plugin-ecosystem) · [📚 Wiki](docs/wiki/en/Home.md) · [📝 Changelog](CHANGELOG.en.md)
@@ -41,7 +41,7 @@ Try `panda help me get home` or `@Panda! What is this?`. Send `panda chat mode` 
 <td width="33%" valign="top">
 
 ### 🧠 A real agent
-The first turn selects a small set from 95 tools and 53 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
+The first turn selects a small set from 166 tools and 80 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
 
 </td>
 <td width="33%" valign="top">
@@ -61,7 +61,7 @@ Proactive tips are checked before they're sent, strictly rate-limited and dedupl
 <td valign="top">
 
 ### 🔌 Knows your server
-Hooks into 19 plugins such as Vault, LuckPerms, WorldGuard, Towny and Essentials, and reaches many more through PlaceholderAPI.
+Hooks into 38 plugins such as Vault, LuckPerms, WorldGuard, Towny and Essentials, and reaches many more through PlaceholderAPI.
 
 </td>
 <td valign="top">
@@ -72,6 +72,22 @@ Every state change needs the player's confirmation and runs as that player. Work
 </td>
 </tr>
 </table>
+
+## 3.6.0 · Find tools that are available to you
+
+This release adds **71 tools, 19 integrations and 27 skills**. The 22 player tools and 17 field and engineering tools work without third-party plugins. Another 32 tools depend on installed integrations.
+
+| In chat | Result |
+|---|---|
+| `panda tools` or `panda tools 2` | Browse six eligible examples per page. Click to fill the chat input |
+| `panda tools redstone` or `panda tools WorldEdit` | Search by topic or browse a specific integration. Hover over a prompt for its tool ID |
+| `panda plugins` | List integrations with usable tools. Click a name and send to see its examples |
+| `panda which stacks can I merge to free space?` | Get a suggested sequence and space estimate. You move the items yourself |
+| `panda how many blocks per layer for a radius 12 dome?` | Estimate each layer and the total number of blocks |
+
+Menu browsing runs locally. Sending an actual question lets the model choose permitted tools. Admins can run `/pandaadmin integrations PlayerName` to check detection and access. Menu labels cover 12 languages. Examples use Chinese or English.
+
+[Offline handbook in Chinese](docs/handbook-3.6.0.zh.html) (download and open in a browser) · [166 tools and parameters](docs/wiki/en/Tool-Reference.md) · [Player tools](docs/wiki/en/Player-Workbench.md) · [Field and engineering](docs/wiki/en/Field-Engineering.md) · [Maps and selections](docs/wiki/en/Atlas-Plugins.md) · [Clients and voice](docs/wiki/en/Network-Plugins.md) · [Economy and RPG](docs/wiki/en/Gameplay-Plugins.md) · [All integrations](docs/wiki/en/Plugin-Integrations.md)
 
 ## Vision in 3.5.0
 
@@ -134,7 +150,7 @@ Keep your data folder and replace the old JAR while the server is stopped. Run `
 
 > Requirements: **Paper 26.3** · **Java 25** · an API key for a model with tool calling
 
-**1. Install**: put `PandaGPT-3.5.0.jar` in `plugins/` and restart.
+**1. Install**: put `PandaGPT-3.6.0.jar` in `plugins/` and restart.
 
 **2. Add a key**: edit `plugins/PandaGPT/config.yml`
 
@@ -233,8 +249,8 @@ Native adapters now cover NPCs, shop trading sessions, quest stages, islands, cu
 ```mermaid
 flowchart LR
     P["🎮 Player talks"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
-    A -->|load_skill| S["📜 53 skills"]
-    A -->|tool calls| T["🛠️ 95 tools<br/>bounded concurrent reads"]
+    A -->|load_skill| S["📜 80 skills"]
+    A -->|tool calls| T["🛠️ 166 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World · inventory · memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision"]
@@ -319,7 +335,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-Output: `target/PandaGPT-3.5.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
+Output: `target/PandaGPT-3.6.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
 
 ---
 

@@ -8,7 +8,7 @@
 
 # 🔌 插件集成
 
-PandaGPT 以**软依赖**方式对接常见插件：服务器装了哪个，Agent 就多一项能力；没装时相关工具与技能自动隐藏，**不需要任何配置**。
+PandaGPT 提供 **38 个可选插件适配器**。按需在同一台 Paper 后端安装，插件已启用、接口兼容、技能已加载且玩家获得权限后才提供对应工具。未安装的集成会被跳过。
 
 ## 支持列表
 
@@ -33,8 +33,46 @@ PandaGPT 以**软依赖**方式对接常见插件：服务器装了哪个，Agen
 | 🧰 **Oraxen** | `oraxen` | 本人手持/装备物品的 Oraxen ID、实际名称、lore 与损耗 | “我手里的物品是哪个自定义道具？” |
 | ⛏️ **Jobs Reborn** | `jobs` | 本人的职业等级、经验，以及有原生加入权限的职业目录 | “我的矿工职业还差多少经验？” |
 | 🌐 **Multiverse-Core 5** | `multiverse` | 可见世界、原生访问范围、模式、PvP、飞行与进入费用 | “有哪些世界？这里能飞吗？” |
+| [WorldEdit](Atlas-Plugins.md) | `worldedit` | 现有选区、尺寸、会话上限和手持方块用量 | 我的创世神选区多大，超出本次编辑上限了吗？ |
+| [BlueMap](Atlas-Plugins.md) | `bluemap` | 当前世界加载的地图与本人标记开关 | 当前世界在 BlueMap 上有哪几张地图？ |
+| [dynmap](Atlas-Plugins.md) | `dynmap` | 本人地图可见标志及玩家信息保护 | Dynmap 上别人能看到我的位置吗？ |
+| [squaremap](Atlas-Plugins.md) | `squaremap` | 当前世界制图状态及本人隐藏标记 | 这个世界开了 squaremap 吗，我的标记隐藏了吗？ |
+| [PlotSquared](Atlas-Plugins.md) | `plotsquared` | 脚下地皮、本人关联和领地数量上限 | 我脚下是哪块地皮，我是成员吗？ |
+| [GSit](Atlas-Plugins.md) | `gsit` | 本人坐姿、造型和爬行状态 | 我现在是 GSit 的坐姿还是爬行状态？ |
+| [LibsDisguises](Atlas-Plugins.md) | `libsdisguises` | 本人主伪装类型及第一人称显示 | 我的伪装是什么，我能看见自己的变身吗？ |
+| [ViaVersion](Network-Plugins.md) | `viaversion` | 当前协议及服务器版本互通范围 | ViaVersion 识别到我的客户端版本是多少？ |
+| [Geyser-Spigot](Network-Plugins.md) | `geyser` | 基岩版会话和桥接版本 | 我现在是通过 Geyser 用基岩版连进来的吗？ |
+| [floodgate](Network-Plugins.md) | `floodgate` | 基岩版输入方式及账户关联状态 | Floodgate 识别出我用的是触摸还是手柄？ |
+| [TAB](Network-Plugins.md) | `tab` | 本人界面开关和显示组 | TAB 里我的计分板和界面开关是什么状态？ |
+| [ProtocolLib](Network-Plugins.md) | `protocollib` | 玩家与服务器协议读数 | 用 ProtocolLib 比对我和服务器的协议号 |
+| [voicechat](Network-Plugins.md) | `voicechat` | 语音服务与本人收听、发言和入组权限 | 我能用语音聊天说话、收听和加入小组吗？ |
+| [PlayerPoints](Gameplay-Plugins.md) | `playerpoints` | 本人点券与目标缺口 | 我的 PlayerPoints 点券有多少？ |
+| [ExcellentEconomy](Gameplay-Plugins.md) | `excellenteconomy` | 多币种目录、本人余额和兑换试算 | ExcellentEconomy 提供哪些货币？ |
+| [CMI](Gameplay-Plugins.md) | `cmi` | 本人住宅与在线状态 | 列出我的 CMI 家园 |
+| [MythicMobs](Gameplay-Plugins.md) | `mythicmobs` | 可见的自定义怪物与等级 | 我附近能看到哪些 MythicMobs 怪物，几级？ |
+| [MMOItems](Gameplay-Plugins.md) | `mmoitems` | 装备栏 RPG 物品识别与套装清单 | 帮我识别手里的 MMOItems 物品 |
+| [SuperiorSkyblock2](Gameplay-Plugins.md) | `superiorskyblock` | 本人空岛发展与边界空间 | 我的 SuperiorSkyblock2 空岛发展如何？ |
 
-## 新增适配的范围与权限
+## 服主诊断与验收
+
+在游戏里发送 `panda 插件`，可以浏览当前账号已获授权且有可用工具的插件。管理员在控制台或聊天中使用 `/pandaadmin integrations` 查询全局状态，再运行 `/pandaadmin integrations Alex` 查看在线玩家 Alex 的可用工具。全局计数代表上次成功探测的适配器数。检测命令不会读取玩家余额、背包或地图坐标。
+
+| 状态 | 含义与处理 |
+|---|---|
+| `Absent` / `plugin disabled` | 后端未安装或插件未成功启用。检查 Bukkit 插件名称与依赖，检查启动日志，重启后复查 |
+| `disabled by config` | 检查 `panda.integrations.disabled` 中的集成编号 |
+| `API mismatch` | 插件类、服务或公共方法不兼容。核对下方专题的接口依据和启动警告，不要仅看插件名称 |
+| `reload required` / `skill disabled` | 先检查 `panda.agent.disabled_skills` 及同名自定义技能。配置变更后 `/pandaadmin reload`，插件 JAR 变更后应完整重启 |
+| `Blocked` / `no eligible tools` | 先检查 `pandagpt.use`，再核对额外权限和插件本身的使用条件。`/pandaadmin status Alex` 可用于交叉检查 |
+| `skill tools` / `available` | 前者为全局技能中声明的工具，后者是该玩家当前能用的工具。查询结果还取决于地图、个人资料、手持物品等现场条件 |
+
+**建议验收顺序**　用普通玩家账号尝试一次成功查询和一次无权限查询，再撤销权限重新搜索。热停用或替换插件后，旧实例的工具会被拒绝。更新插件时请完整重启。工具结果可能发往当前选择的模型服务商，应按服务器的数据政策关闭不需要的集成。
+
+- [地图、地皮与角色状态](Atlas-Plugins.md) 包含 7 个插件、10 个工具和可复算的 WorldEdit 小屋示例。
+- [客户端互通、界面与语音](Network-Plugins.md) 包含 6 个插件、10 个工具和代理层部署限制。
+- [经济、家园与 RPG](Gameplay-Plugins.md) 包含 6 个插件、12 个工具，说明了缓存、超时、汇率与权限限制。
+
+## Citizens 至 Multiverse 的权限说明
 
 - **Citizens**：仅查询默认 NPC 注册表中的已生成实体，范围 1–32 格，最多检查 256 个附近实体、输出 12 项。必须在同世界、可见且有视线，PlayerFilter 隐藏的 NPC 不返回。结果不代表 NPC 的交互条件已经满足。
 - **Shopkeepers**：查询需要 `shopkeeper.trade`，管理员商店额外检查原生交易权限。附近查询只覆盖实体商店，不枚举告示牌、方块或虚拟商店。报价工具要求玩家已打开自己的有效交易会话，读取当前界面实际显示的报价与附魔；不会打开商店、读取库存容器或执行交易。
@@ -44,7 +82,7 @@ PandaGPT 以**软依赖**方式对接常见插件：服务器装了哪个，Agen
 - **Jobs Reborn**：进度查询需要 `jobs.command.stats`，目录需要 `jobs.command.browse`，目录条目同时检查 `jobs.use` 与 `jobs.join.<小写职业名>`。读取已缓存的本人档案；目录最多检查 256 项、输出 32 项。加入权限不证明满足职业数量、冷却、收益等其他条件。
 - **Multiverse-Core 5**：目录需要 `multiverse.core.list.worlds`，当前位置设置需要 `multiverse.core.info`。遵守原生访问开关、访问权限、隐藏标志，以及目的世界对来源世界的黑名单。最多检查 256 个世界、输出 32 个；不加载世界或区块，不显示未加载世界的出生坐标。世界 PvP/飞行设置不覆盖区域或其他插件限制，目录不保证可以传送。
 
-新增适配通过实际插件的 ClassLoader 校验固定公共 API 的签名，再按需调用。缺少类、方法或不兼容返回类型时跳过适配并记录警告；查询失败返回明确错误。所有新增工具为独立只读工具，适用受控并发规则。单元测试与官方接口核验已覆盖以上边界，尚未进行安装全部插件的真实 Paper 服务器联调。
+新增适配通过实际插件的 ClassLoader 校验固定公共 API 的签名，再按需调用。缺少类、方法或不兼容返回类型时跳过适配并记录警告；查询失败返回明确错误。本节列出的工具为独立只读工具，适用受控并发规则。单元测试与官方接口核验已覆盖以上边界，尚未进行安装全部插件的真实 Paper 服务器联调。
 
 接口核验依据：[Citizens API](https://wiki.citizensnpcs.co/API)、[Shopkeepers API](https://github.com/Shopkeepers/Shopkeepers/tree/master/modules/api)、[Quests 公共接口](https://github.com/PikaMug/Quests/tree/master/api)、[BentoBox 开发文档](https://docs.bentobox.world/en/latest/BentoBox/Developer-Documentation/)、[ItemsAdder CustomStack](https://lonedev6.github.io/API-ItemsAdder/dev/lone/itemsadder/api/CustomStack.html)、[Oraxen API](https://docs.oraxen.com/developers/api)、[Jobs API](https://github.com/Zrips/Jobs/wiki/API)、[Multiverse API](https://mvplugins.org/core/developers/developer-api-starter/)。
 
@@ -67,7 +105,7 @@ PandaGPT 以**软依赖**方式对接常见插件：服务器装了哪个，Agen
 | ✋ **改变状态需确认** | 付款、传送、圈地等操作通过[命令提案](Command-Proposals.md)完成，必须玩家确认 |
 | 🧩 **延迟加载** | 适配器按类名加载，只在插件启用时才触碰其 API |
 | 🩹 **版本不兼容不崩溃** | 加载失败只在控制台警告并跳过该集成，不影响插件启动 |
-| 📦 **不打包外部插件** | 已有编译期接口保持 provided；新增适配校验原生公共 API 后反射读取，均使用实际安装的插件 |
+| 📦 **不打包外部插件** | 已有编译期接口保持 provided；可选适配使用公开 API 或校验签名后读取，均使用实际安装的插件 |
 
 ## 配置
 

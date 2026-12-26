@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda 建議]"
   reminder: "[Panda 提醒]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Panda 工作階段、觀察、視覺取樣與待確認動作已清除；持久地點需另外清除。"
   reloaded: "Panda 設定已重新載入。"
   reload_failed: "重新載入失敗，仍使用原設定：{0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "落差或未探到地面"
   blocked: "有阻擋"
   water: "有水"
+
+toolbox:
+  title: "功能搜尋"
+  ecosystem: "外掛生態"
+  plugins: "目前可用的外掛整合共 {0} 項，點選後送出以查看範例。"
+  header: "符合 {0} 項 · 第 {1}/{2} 頁，點選範例填入聊天框。"
+  empty: "沒有符合的可用功能。"

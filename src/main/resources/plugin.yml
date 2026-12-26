@@ -1,14 +1,14 @@
 name: PandaGPT
-version: '3.5.0'
+version: '3.6.0'
 main: cn.panda.pandagpt.ChatGPTIntegration
 api-version: '26.3'
-softdepend: [Vault, PlaceholderAPI, LuckPerms, WorldGuard, GriefPrevention, Towny, Lands, Essentials, CoreProtect, mcMMO, AuraSkills, Citizens, Shopkeepers, Quests, BentoBox, ItemsAdder, Oraxen, Jobs, Multiverse-Core]
+softdepend: [Vault, PlaceholderAPI, LuckPerms, WorldGuard, GriefPrevention, Towny, Lands, Essentials, CoreProtect, mcMMO, AuraSkills, Citizens, Shopkeepers, Quests, BentoBox, ItemsAdder, Oraxen, Jobs, Multiverse-Core, WorldEdit, BlueMap, dynmap, squaremap, PlotSquared, GSit, LibsDisguises, ViaVersion, Geyser-Spigot, floodgate, TAB, ProtocolLib, voicechat, PlayerPoints, ExcellentEconomy, CMI, MythicMobs, MMOItems, SuperiorSkyblock2]
 description: 只需在聊天中说 panda 的 Minecraft Agent 助手：能看、能记、会查资料，也会在合适的时候安静地提醒你。
 website: https://github.com/obsidianplusplus/PandaGPT
 commands:
   pandaadmin:
     description: 重载配置、查看状态或清除全部会话。
-    usage: /pandaadmin <reload|status [player]|models|model <id>|clearchat>
+    usage: /pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>
     permission: pandagpt.admin
 permissions:
   pandagpt.use:
@@ -28,6 +28,18 @@ permissions:
     default: op
   pandagpt.vision.debug:
     description: 允许以私有粒子显示射线命中点。
+    default: op
+  pandagpt.maps:
+    description: 允许读取当前世界的在线地图状态与自己的地图标记状态。
+    default: op
+  pandagpt.clientinfo:
+    description: 允许查询自己的客户端互通、界面与语音权限状态。
+    default: op
+  pandagpt.mythicmobs:
+    description: 允许查询附近可见的 MythicMobs 自定义怪物。
+    default: op
+  pandagpt.mmoitems:
+    description: 允许识别自己携带的 MMOItems 装备。
     default: op
   pandagpt.blockhistory:
     description: 允许 Agent 查询 CoreProtect 方块记录（谁放置或破坏了方块）。

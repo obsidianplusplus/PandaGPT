@@ -97,7 +97,17 @@ public final class ToolRouter {
         score(ranking, current, 5);
         // A short follow-up often omits the entity, earlier tool or even the task verb.
         if (current.length() <= 80 && !previous.isBlank()) score(ranking, previous, 1);
-        if (context != null && !context.isBlank()) score(ranking, context, 2);
+        if (context != null && !context.isBlank()) {
+            // Previous function IDs are evidence for that exact function, not free text.
+            // Splitting "update_plan" into "update" and "plan" would re-open the whole planning skill.
+            var objective = new StringBuilder();
+            for (String word : context.split("\\s+")) {
+                if (word.contains("_") && FUNCTION.matcher(word).matches()) {
+                    if (allowed.containsKey(word)) ranking.merge(word, 80, Integer::sum);
+                } else objective.append(word).append(' ');
+            }
+            if (!objective.isEmpty()) score(ranking, objective.toString(), 2);
+        }
         // With a strong match, discard isolated incidental words from unrelated descriptions.
         // Keyword-free queries still get the complete free-text ranking and tool discovery.
         int floor = ranking.values().stream().anyMatch(points -> points >= 80) ? 12 : 1;
@@ -180,6 +190,33 @@ public final class ToolRouter {
             if (allowed.containsKey(name)) selected.add(name);
     }
 
+    private int relatedCount;
+
+    // Promote a few relevant schemas for this turn only. This never runs the related tools.
+    void afterRead(String name) {
+        if (name.equals("look")) {
+            openScene();
+            return;
+        }
+        List<String> next = switch (name) {
+            case "locate_stack" -> List.of("pickup_capacity", "merge_stacks", "supply_checklist");
+            case "gear_durability" -> List.of("mending_queue", "compare_gear");
+            case "compare_gear" -> List.of("enchant_compatibility", "defense_profile");
+            case "playerpoints_balance" -> List.of("playerpoints_budget");
+            case "excellent_currencies" -> List.of("excellent_balance", "excellent_exchange_quote");
+            case "worldedit_selection" -> List.of("worldedit_materials");
+            case "via_client" -> List.of("via_versions", "protocol_diagnostics");
+            case "dimension_traits" -> List.of("altitude_range", "daylight_window");
+            case "route_vector" -> List.of("travel_waypoints", "border_clearance");
+            case "signal_reach" -> List.of("repeater_delay", "comparator_output");
+            case "food_supply" -> List.of("choose_food");
+            case "superior_island" -> List.of("superior_limits");
+            default -> List.of();
+        };
+        for (String tool : next)
+            if (relatedCount < SEARCH_LIMIT && allowed.containsKey(tool) && selected.add(tool)) relatedCount++;
+    }
+
     private static String argument(JsonObject args, String field) {
         return args.has(field)
                         && args.get(field).isJsonPrimitive()
@@ -200,6 +237,8 @@ public final class ToolRouter {
     private void score(Map<String, Integer> ranking, String source, int weight) {
         String query = normalize(source);
         Set<String> tokens = words(query);
+        ToolExamples.scores(query, allowed.keySet(), false)
+                .forEach((name, score) -> ranking.merge(name, score * weight, Integer::sum));
         if (allowed.containsKey(query)) ranking.merge(query, 500 * weight, Integer::sum);
         if (groups.containsKey(query)) add(ranking, groups.get(query), 200 * weight);
         for (Hint hint : localHints) {
@@ -227,7 +266,7 @@ public final class ToolRouter {
         for (String name : names) if (allowed.containsKey(name)) scores.merge(name, value, Integer::sum);
     }
 
-    private static String normalize(String text) {
+    static String normalize(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKC)
                 .toLowerCase(Locale.ROOT)
                 .strip();
@@ -237,7 +276,7 @@ public final class ToolRouter {
         return term.charAt(0) > 127;
     }
 
-    private static Set<String> words(String text) {
+    static Set<String> words(String text) {
         Set<String> out = new LinkedHashSet<>();
         for (String term : SEPARATORS.split(normalize(text))) {
             if (term.length() < 2 || STOP.contains(term)) continue;

@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda Tipp]"
   reminder: "[Panda Erinnerung]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Panda-Sitzungen, Beobachtungen, Sichtaufnahmen und ausstehende Aktionen gelöscht; gespeicherte Orte müssen separat gelöscht werden."
   reloaded: "Panda-Konfiguration neu geladen."
   reload_failed: "Neuladen fehlgeschlagen; die vorherige Konfiguration bleibt aktiv: {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "Abgrund oder kein Boden erkannt"
   blocked: "Blockiert"
   water: "Wasser"
+
+toolbox:
+  title: "Werkzeuge suchen"
+  ecosystem: "Plugins"
+  plugins: "{0} Integrationen verfügbar. Zum Anzeigen der Beispiele anklicken und senden."
+  header: "{0} Treffer · Seite {1}/{2}. Ein Klick übernimmt das Beispiel in den Chat."
+  empty: "Keine passenden Werkzeuge verfügbar."

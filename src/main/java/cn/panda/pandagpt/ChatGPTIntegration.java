@@ -6,7 +6,9 @@ import cn.panda.pandagpt.agent.ToolRegistry;
 import cn.panda.pandagpt.agent.tools.AssistantTools;
 import cn.panda.pandagpt.agent.tools.BuildTools;
 import cn.panda.pandagpt.agent.tools.CommandTools;
+import cn.panda.pandagpt.agent.tools.EngineeringTools;
 import cn.panda.pandagpt.agent.tools.ExpeditionTools;
+import cn.panda.pandagpt.agent.tools.FieldTools;
 import cn.panda.pandagpt.agent.tools.GoalTools;
 import cn.panda.pandagpt.agent.tools.InspectTools;
 import cn.panda.pandagpt.agent.tools.JournalTools;
@@ -14,6 +16,7 @@ import cn.panda.pandagpt.agent.tools.MemoryTools;
 import cn.panda.pandagpt.agent.tools.NavigationTools;
 import cn.panda.pandagpt.agent.tools.PlaceTools;
 import cn.panda.pandagpt.agent.tools.PlanningTools;
+import cn.panda.pandagpt.agent.tools.PlayerWorkbenchTools;
 import cn.panda.pandagpt.agent.tools.ReminderTools;
 import cn.panda.pandagpt.agent.tools.RuntimeTools;
 import cn.panda.pandagpt.agent.tools.SceneTools;
@@ -204,6 +207,8 @@ public final class ChatGPTIntegration extends JavaPlugin {
                 next.features().disabledIntegrations(),
                 message -> getLogger().warning(Lang.console("log.integration_failed", message)));
         Set<String> activeIntegrations = detected.ids();
+        // Build the read-only example index during reload, never on the player's first search.
+        cn.panda.pandagpt.agent.ToolExamples.all();
         SkillLibrary nextSkills = SkillLibrary.load(
                 folder.resolve("skills"),
                 next.agent().disabledSkills(),
@@ -245,9 +250,13 @@ public final class ChatGPTIntegration extends JavaPlugin {
                 .register(MemoryTools.create(this))
                 .register(InspectTools.create(this))
                 .register(ExpeditionTools.create(this))
-                .register(PlanningTools.create(this));
+                .register(PlanningTools.create(this))
+                .register(FieldTools.create(this))
+                .register(EngineeringTools.create())
+                .register(PlayerWorkbenchTools.create(this));
         for (Integration integration : detected.active()) {
-            registry.register(integration.tools(this));
+            registry.register(
+                    Integrations.bind(getServer().getPluginManager(), integration.id(), integration.tools(this)));
         }
         AssistantService replacement =
                 new AssistantService(this, next, provider, log, nextPrompts, nextSkills, registry);

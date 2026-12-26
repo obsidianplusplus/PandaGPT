@@ -12,11 +12,17 @@
 
 **零命令的 Minecraft AI Agent：能看、能记、会查、会提醒，玩家只需要说话。**
 
-Paper 26.3 · Java 25 · 20 个模型服务商预设和自定义接口 · 19 个插件集成 · 53 个技能 · 12 种语言
+Paper 26.3 · Java 25 · 20 个模型服务商预设和自定义接口 · 38 个插件集成 · 80 个技能 · 12 种语言
 
 </div>
 
 ---
+
+## 3.6.0 快速查阅
+
+先试 `panda 功能` 和 `panda 插件`。服主可用 `/pandaadmin integrations 玩家名` 对照权限。
+
+[下载后打开离线手册](../../handbook-3.6.0.zh.html) · [166 项工具与参数](Tool-Reference.md) · [玩家工具](Player-Workbench.md) · [现场与工程](Field-Engineering.md) · [地图与选区](Atlas-Plugins.md) · [互通与语音](Network-Plugins.md) · [经济与 RPG](Gameplay-Plugins.md) · [全部插件](Plugin-Integrations.md)
 
 ## 🧭 从这里开始
 
@@ -37,7 +43,7 @@ Paper 26.3 · Java 25 · 20 个模型服务商预设和自定义接口 · 19 个
 - 💬 [和 Panda 对话](Talking-to-Panda.md)：零命令的交互方式与大量对话示例
 
 ### 核心机制
-- 🧠 [Agent 与工具](Agent-and-Tools.md)：多步工具调用循环与 95 个工具一览
+- 🧠 [Agent 与工具](Agent-and-Tools.md)：多步工具调用循环与 166 个工具一览
 - 🧭 [智能体运行时](Agent-Runtime.md)：AI 维护计划、判断活动状态并安排有限复查
 - 🧠 [游戏记忆与记忆蒸馏](Game-Memory.md)：玩家需要时找回正确的事件、事实、计划与经验
 - 📜 [技能与提示词](Skills-and-Prompts.md)：渐进式披露的技能系统，以及如何编写自己的技能
@@ -66,7 +72,7 @@ Paper 26.3 · Java 25 · 20 个模型服务商预设和自定义接口 · 19 个
 flowchart LR
     P["🎮 玩家<br/>panda 帮我看看这是什么"] --> A["🧠 Agent<br/>系统提示 + 技能目录"]
     A -->|load_skill| S["📜 技能"]
-    A -->|调用工具| T["🛠️ 95 个工具<br/>独立只读工具受控并发"]
+    A -->|调用工具| T["🛠️ 166 个工具<br/>独立只读工具受控并发"]
     T --> W["🌍 世界 / 背包 / 记忆"]
     T --> I["🔌 外部插件 API"]
     T --> V["👁️ 视觉重建"]

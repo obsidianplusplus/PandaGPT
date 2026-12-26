@@ -25,7 +25,7 @@ flowchart LR
     F --> D
 ```
 
-3.5.0 会为每位玩家、每种回合生成目录。带工具的技能必须至少有一个工具可用。只有部分可用时，简介会标明可用范围，说明中提到不可用工具的行会被过滤。纯知识技能仍可加载。`always: true` 会把过滤后的说明直接放入系统提示。
+3.6.0 会为每位玩家、每种回合生成目录。带工具的技能必须至少有一个工具可用。只有部分可用时，简介会标明可用范围，说明中提到不可用工具的行会被过滤。纯知识技能仍可加载。`always: true` 会把过滤后的说明直接放入系统提示。
 
 首步最多给出 12 个普通工具声明，另有两个发现工具。模型可直接使用已声明的工具。需要详细步骤时，`load_skill(name)` 会返回说明并在下一步增加该技能的授权工具。`find_tools(query)` 支持 1–200 字符的任务、技能或工具名，一次最多匹配 6 项。无匹配时返回可用名称供重试。两种操作都计入工具预算。
 
@@ -56,7 +56,7 @@ always: false
 | `always` | | `true` 时全文常驻系统提示 |
 | `requires` | | 依赖的集成编号或插件名，逗号分隔；不满足时技能不加载 |
 
-最多 80 个已加载技能，单个文件最大 16 KiB。头部按行解析，列表应写在同一行。上例中“金兔集市”和“Paper Moon”会提高所列工具的排序。关键词只在本地参与排序，不能强制调用工具、改变权限或让普通聊天触发 Panda。唤醒称呼请用 `panda.trigger_aliases`。
+最多 128 个已加载技能，单个文件最大 16 KiB。头部按行解析，列表应写在同一行。上例中“金兔集市”和“Paper Moon”会提高所列工具的排序。关键词只在本地参与排序，不能强制调用工具、改变权限或让普通聊天触发 Panda。唤醒称呼请用 `panda.trigger_aliases`。
 
 ### 自定义方式
 
@@ -67,15 +67,23 @@ always: false
 | 只在装了某插件时启用 | 在头部写 `requires: <集成编号或插件名>` |
 | 关闭技能 | `panda.agent.disabled_skills: [commands, vision]`。其他启用技能列出的同名工具仍可能可用 |
 
-从 3.2.0 升级时，已识别的原版技能和提示词副本自动使用 3.5.0 内置内容，磁盘原件保留。修改过的文件继续优先。自定义 `vision.md` 如需准星检查，请把 `inspect_target` 加入 `tools`。自定义说明中请删去要求模型复述玩家原话的步骤，`update_plan`、`add_note` 和 `remember_game_memory` 由服务器绑定原文。
+从 3.2.0 升级时，已识别的原版技能和提示词副本自动使用 3.6.0 内置内容，磁盘原件保留。修改过的文件继续优先。自定义 `vision.md` 如需准星检查，请把 `inspect_target` 加入 `tools`。自定义说明中请删去要求模型复述玩家原话的步骤，`update_plan`、`add_note` 和 `remember_game_memory` 由服务器绑定原文。
 
-### 内置技能（53 个）
+### 内置技能（80 个）
 
 <details open>
-<summary><b>🧩 核心与通用（20 个，带工具）</b></summary>
+<summary><b>🧩 核心与通用（28 个，带工具）</b></summary>
 
 | 技能 | 用途 | 工具 |
 |---|---|---|
+| `pack-audit` | 背包搜索、容量、整理和清单 | `locate_stack`, `pickup_capacity`, `merge_stacks`, `hotbar_plan`, `supply_checklist` |
+| `enchant-lab` | 装备、附魔与经验修补 | `compare_gear`, `enchant_compatibility`, `find_enchantment`, `mending_queue` |
+| `combat-kit` | 战斗与飞行准备 | `ranged_readiness`, `defense_profile`, `attack_readiness`, `item_cooldowns`, `flight_supplies` |
+| `player-coach` | 状态、食物、药水、经验和统计 | `potion_stock`, `effect_timeline`, `choose_food`, `hazard_status`, `movement_profile`, `experience_goal`, `item_history`, `mob_history` |
+| `field-survey` | 世界规则、边界、光照与气候 | `dimension_traits`, `border_clearance`, `altitude_range`, `daylight_window`, `local_climate` |
+| `orienteering` | 罗盘、区块、偏移和路线分段 | `compass_bearing`, `chunk_layout`, `local_offset`, `travel_waypoints` |
+| `construction` | 圆环、穹顶、屋顶、楼梯和农田 | `circle_plan`, `dome_layers`, `gable_roof`, `stair_layout`, `irrigation_grid` |
+| `circuits` | 中继器、信号强度和比较器 | `repeater_delay`, `signal_reach`, `comparator_output` |
 | `expeditions` | 远征检查、耐久和口粮 | expedition_check, gear_durability, food_supply |
 | `portals` | 维度换算和方位 | portal_coordinates, route_vector |
 | `materials` | 材料、批量成本和采集 | building_materials, batch_budget, gathering_budget |
@@ -122,9 +130,9 @@ always: false
 </details>
 
 <details>
-<summary><b>🔌 插件技能（19 个，装了对应插件才加载）</b></summary>
+<summary><b>🔌 插件技能（38 个，装了对应插件才加载）</b></summary>
 
-`economy`、`placeholders`、`ranks`、`regions`、`claims`、`towny`、`lands`、`essentials`、`block-history`、`mcmmo`、`auraskills`、`citizens`、`shopkeepers`、`quests`、`bentobox`、`itemsadder`、`oraxen`、`jobs`、`multiverse`。详见 [插件集成](Plugin-Integrations.md)。
+`economy`、`placeholders`、`ranks`、`regions`、`claims`、`towny`、`lands`、`essentials`、`block-history`、`mcmmo`、`auraskills`、`citizens`、`shopkeepers`、`quests`、`bentobox`、`itemsadder`、`oraxen`、`jobs`、`multiverse`、`worldedit`、`bluemap`、`dynmap`、`squaremap`、`plotsquared`、`gsit`、`libsdisguises`、`viaversion`、`geyser`、`floodgate`、`tab`、`protocollib`、`voicechat`、`playerpoints`、`excellenteconomy`、`cmi`、`mythicmobs`、`mmoitems`、`superiorskyblock`。详见 [插件集成](Plugin-Integrations.md)。
 
 </details>
 

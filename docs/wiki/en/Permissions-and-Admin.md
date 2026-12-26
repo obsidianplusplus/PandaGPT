@@ -15,6 +15,7 @@ Players have no commands; `/pandaadmin` is for server owners (requires `pandagpt
 | Command | Effect |
 |---|---|
 | `/pandaadmin reload` | Validates and reloads config, languages, skills, prompts, server docs, the recipe index and plugin integrations; keeps the old service on failure. Also starts downloading official textures if they are missing |
+| `/pandaadmin integrations [player]` | Report detection for 38 adapters. Supply an online player for eligible tools. See [diagnostics](Plugin-Integrations.md) |
 | `/pandaadmin status <online player>` | Inspect eligible and filtered registered tools, reasons, busy state and pending proposal status |
 | `/pandaadmin status` | Provider and model, whether a key is set, skill and tool counts, queues, vision and perception state, per-tick p95 and max, dropped log lines |
 | `/pandaadmin models` | Show the active model, configured alternatives, player choices and available IDs |
@@ -26,6 +27,10 @@ Players have no commands; `/pandaadmin` is for server owners (requires `pandagpt
 | Permission | Default | Purpose |
 |---|---|---|
 | `pandagpt.use` | everyone | Talk to Panda |
+| `pandagpt.maps` | OP | Own marker or current world on BlueMap, dynmap and squaremap |
+| `pandagpt.clientinfo` | OP | ViaVersion, Geyser, Floodgate, TAB, ProtocolLib and voice in player conversations |
+| `pandagpt.mythicmobs` | OP | Visible custom mobs and levels |
+| `pandagpt.mmoitems` | OP | Identify custom items in own equipment slots |
 | `pandagpt.models` | OP | Select an admin-enabled model for the current session |
 | `pandagpt.actions` | OP | Receive and confirm [command proposals](Command-Proposals.md) |
 | `pandagpt.vision` | OP | `look`, `focus_object` and background observation |

@@ -15,7 +15,7 @@ mvn --batch-mode --no-transfer-progress clean verify
 ```
 
 - 需要 JDK 25 与 Maven 3.9+；
-- Paper API 固定为 `26.3.build.175-stable`，更新时修改 `paper.version` 并重新验证；
+- Paper API 固定为 `26.3.build.278-stable`，更新时修改 `paper.version` 并重新验证；
 - 外部插件 API 为 `provided` 作用域，只参与编译，不打进 JAR；Gson 会重定位到 `cn.panda.pandagpt.shaded.gson`。
 
 ### 使用真实纹理测试
@@ -98,6 +98,18 @@ mvn -Dtest=AgentRuntimeTest,RuntimeLimitsTest,AssistantServiceTest,ReadConcurren
 ## 提交 PR
 
 欢迎提交 Issue 与 Pull Request。请确保 `mvn clean verify` 通过，并说明改动在真实服务器上的验证情况。
+
+## 同步工具索引和回归测试
+
+新增工具后，更新注册入口、技能的 `tools` 和 `src/main/resources/tool-examples.tsv`。每行 4 列，用制表符分隔工具 ID、中文示例、英文示例和检索别名。每个工具归属一个技能。插件适配还要同步 `Integrations.SPECS`、`plugin.yml` 的 `softdepend` 和相应权限。
+
+```sh
+mvn "-Dpandagpt.exportTools=true" clean verify
+python tools/tool_reference.py
+python tools/tool_reference.py --check
+```
+
+测试会导出 `target/tool-declarations.json`。脚本用 Python 3 标准库生成中英文表格。CI 重新生成后比较文本，缺行、重复归属、参数或示例过期都会阻断构建。路由回归覆盖完整工具集合里的两种问法，检验首轮候选和预算。API 替身测试无法覆盖所有插件版本、服务器启动顺序或真实模型的选择。发布到具体服务器前还需按[验收流程](Plugin-Integrations.md)实测。
 
 <!-- nav:bottom -->
 ---

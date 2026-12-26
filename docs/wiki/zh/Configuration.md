@@ -10,7 +10,7 @@
 
 配置文件位于 `plugins/PandaGPT/config.yml`（当前版本 `config_version: 3`）。修改后执行 `/pandaadmin reload`：插件会**先完整校验并构建新的模块**，全部成功后才替换正在运行的服务；任何错误都会保留旧服务，并在聊天与控制台说明原因。
 
-> PandaGPT 3.5.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
+> PandaGPT 3.6.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
 
 ## 目录
 
@@ -164,7 +164,7 @@ panda:
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `panda.integrations.disabled` | `[]` | 关闭的集成编号；支持列表见 Plugin-Integrations（新增 citizens/shopkeepers/quests/bentobox/itemsadder/oraxen/jobs/multiverse） |
+| `panda.integrations.disabled` | `[]` | [38 个集成编号](Plugin-Integrations.md)，例如 `[bluemap, geyser]`。使用集成 ID |
 | `panda.integrations.placeholder_denylist` | `[ip, address, password, token, email, uuid]` | 变量名包含这些片段时不解析 |
 | `panda.integrations.block_history_days` | 7 | CoreProtect 最多查询的天数 |
 

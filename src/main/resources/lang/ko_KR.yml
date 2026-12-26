@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda 팁]"
   reminder: "[Panda 알림]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Panda 세션, 관찰, 비전 캡처, 확인 대기 작업을 지웠습니다. 저장된 장소는 따로 지워야 합니다."
   reloaded: "Panda 설정을 다시 불러왔습니다."
   reload_failed: "다시 불러오기에 실패했습니다. 이전 설정을 계속 사용합니다: {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "단차 또는 바닥 미확인"
   blocked: "막힘"
   water: "물"
+
+toolbox:
+  title: "기능 검색"
+  ecosystem: "플러그인"
+  plugins: "사용 가능한 연동 {0}개. 클릭한 뒤 전송하면 예시가 표시됩니다."
+  header: "결과 {0}개 · {1}/{2}페이지. 예시를 클릭하면 채팅창에 입력됩니다."
+  empty: "조건에 맞는 기능이 없습니다."

@@ -25,7 +25,7 @@ flowchart LR
     F --> D
 ```
 
-In 3.5.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
+In 3.6.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
 
 The first step declares up to 12 ordinary tools plus two discovery tools. The model can call declared tools directly. For detailed guidance, `load_skill(name)` returns the instructions and adds that skill’s eligible tools on the next step. `find_tools(query)` takes a task, skill or function name of 1–200 characters and returns up to 6 matches. If none match, it lists eligible names for another search. Both operations count toward the tool budget.
 
@@ -56,7 +56,7 @@ When the player asks about events:
 | `always` | | `true` keeps the full text in the system prompt |
 | `requires` | | Integration IDs or plugin names, comma-separated; the skill loads only when all are present |
 
-The limit is 80 loaded skills and 16 KiB per file. Headers are parsed line by line. Keep lists on one line. In this example, “金兔集市” and “Paper Moon” raise the rank of the listed tools. Keywords are local ranking hints. They cannot force calls, change permissions or trigger Panda in regular chat. Use `panda.trigger_aliases` for alternative names.
+The limit is 128 loaded skills and 16 KiB per file. Headers are parsed line by line. Keep lists on one line. In this example, “金兔集市” and “Paper Moon” raise the rank of the listed tools. Keywords are local ranking hints. They cannot force calls, change permissions or trigger Panda in regular chat. Use `panda.trigger_aliases` for alternative names.
 
 ### Customising
 
@@ -67,15 +67,23 @@ The limit is 80 loaded skills and 16 KiB per file. Headers are parsed line by li
 | Enable only with a plugin | Add `requires: <integration id or plugin name>` |
 | Disable skills | `panda.agent.disabled_skills: [commands, vision]`. Other enabled skills can still list the same tools |
 
-On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.5.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
+On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.6.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
 
-### Built-in skills (53)
+### Built-in skills (80)
 
 <details open>
-<summary><b>🧩 Core and general (20, with tools)</b></summary>
+<summary><b>🧩 Core and general (28, with tools)</b></summary>
 
 | Skill | Purpose | Tools |
 |---|---|---|
+| `pack-audit` | Storage, capacity, merge planning and shopping lists | `locate_stack`, `pickup_capacity`, `merge_stacks`, `hotbar_plan`, `supply_checklist` |
+| `enchant-lab` | Gear, enchants and Mending | `compare_gear`, `enchant_compatibility`, `find_enchantment`, `mending_queue` |
+| `combat-kit` | Combat and flight readiness | `ranged_readiness`, `defense_profile`, `attack_readiness`, `item_cooldowns`, `flight_supplies` |
+| `player-coach` | Effects, food, XP and statistics | `potion_stock`, `effect_timeline`, `choose_food`, `hazard_status`, `movement_profile`, `experience_goal`, `item_history`, `mob_history` |
+| `field-survey` | World rules, borders, lighting and climate | `dimension_traits`, `border_clearance`, `altitude_range`, `daylight_window`, `local_climate` |
+| `orienteering` | Compass, chunks, offsets and checkpoints | `compass_bearing`, `chunk_layout`, `local_offset`, `travel_waypoints` |
+| `construction` | Rings, domes, roofs, stairs and farms | `circle_plan`, `dome_layers`, `gable_roof`, `stair_layout`, `irrigation_grid` |
+| `circuits` | Repeaters, signal strength and comparators | `repeater_delay`, `signal_reach`, `comparator_output` |
 | `expeditions` | Expedition supplies and equipment | expedition_check, gear_durability, food_supply |
 | `portals` | Coordinate conversion and bearings | portal_coordinates, route_vector |
 | `materials` | Materials, batches and gathering | building_materials, batch_budget, gathering_budget |
@@ -122,9 +130,9 @@ On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.5.0 b
 </details>
 
 <details>
-<summary><b>🔌 Plugin skills (19, loaded only with their plugin)</b></summary>
+<summary><b>🔌 Plugin skills (38, loaded only with their plugin)</b></summary>
 
-`economy`, `placeholders`, `ranks`, `regions`, `claims`, `towny`, `lands`, `essentials`, `block-history`, `mcmmo`, `auraskills`, `citizens`, `shopkeepers`, `quests`, `bentobox`, `itemsadder`, `oraxen`, `jobs`, `multiverse`. See [Plugin Integrations](Plugin-Integrations.md).
+`economy`, `placeholders`, `ranks`, `regions`, `claims`, `towny`, `lands`, `essentials`, `block-history`, `mcmmo`, `auraskills`, `citizens`, `shopkeepers`, `quests`, `bentobox`, `itemsadder`, `oraxen`, `jobs`, `multiverse`, `worldedit`, `bluemap`, `dynmap`, `squaremap`, `plotsquared`, `gsit`, `libsdisguises`, `viaversion`, `geyser`, `floodgate`, `tab`, `protocollib`, `voicechat`, `playerpoints`, `excellenteconomy`, `cmi`, `mythicmobs`, `mmoitems`, `superiorskyblock`. See [Plugin Integrations](Plugin-Integrations.md).
 
 </details>
 

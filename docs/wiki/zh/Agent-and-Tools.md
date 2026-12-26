@@ -49,7 +49,7 @@ sequenceDiagram
 
 ### 工具怎样选出来
 
-3.5.0 先根据已启用技能、插件适配、当前回合和玩家权限生成可用目录，再选择首批工具。首步最多声明 12 个业务工具，另有 `load_skill` 和 `find_tools`。可用工具较少时全部声明。排序综合当前问题、多语言线索、自定义技能关键词、短追问的上一条问题、最近成功使用的工具和当前任务。待确认命令的响应工具及主动回合的静默工具在可用时优先保留。
+3.6.0 先根据已启用技能、插件适配、当前回合和玩家权限生成可用目录，再选择首批工具。首步最多声明 12 个业务工具，另有 `load_skill` 和 `find_tools`。可用工具较少时全部声明。排序综合当前问题、多语言线索、自定义技能关键词、短追问的上一条问题、最近成功使用的工具和当前任务。待确认命令的响应工具及主动回合的静默工具在可用时优先保留。
 
 例如“带我回家，顺便看看钱够不够”可以同时命中导航和经济工具。模型还可以读技能或按任务搜索，在下一步获得更多声明。首批排序只影响展示顺序和范围，工具执行仍要经过服务端授权与参数校验。没有权限的工具无法通过搜索解锁。
 
@@ -79,9 +79,50 @@ AI 可以选择延迟复查（`timer`）或等待可观测状态变化（`state_
 
 详见[智能体运行时](Agent-Runtime.md)：任务阶段、完整配置、费用、示例与排障。
 
+### 如何缩小工具范围
+
+- 本地 BM25 索引使用工具 ID、中英文问法和别名匹配任务。文本经过 Unicode 规范化和大小写处理，中文使用相邻双字片段。模型侧排序还合并技能关键词、工具描述、最近问题和正在进行的目标。检索本身不请求向量服务。
+- 短追问会参考上一条消息。近期的工具名按完整 ID 处理，避免把 `update_plan` 拆成两个普通关键词。上一轮的结果需要重新确认时，仍须读取当前数据。
+- 成功读取背包槽位后，可继续查看容量、可合并堆叠和物资缺口。读取选区后，可以继续估算材料。单回合这类关联最多补充 6 项授权声明，视觉场景另有专用展开规则。添加声明不执行工具。
+- `panda 功能` 在当前玩家的可用工具中检索示例，精确插件名或集成编号只浏览该插件。目录不调用模型。点击只会填写输入框，仍需玩家发送。技能说明和实际权限优先于目录示例。
+
 ## 🛠️ 工具一览
 
-3.5.0 内置 53 个技能。下表列出 95 个可注册工具和两个发现工具。普通工具需由启用的技能列入 `tools`。插件工具还依赖适配器与权限。四个运行时工具跟随 `panda.agent.runtime.enabled` 和核心 `panda` 技能，即使旧版自定义核心技能未列出它们也可用。复查仍需满足主动辅助条件。
+3.6.0 内置 80 个技能。下表列出 166 个可注册工具和两个发现工具。普通工具需由启用的技能列入 `tools`。插件工具还依赖适配器与权限。四个运行时工具跟随 `panda.agent.runtime.enabled` 和核心 `panda` 技能，即使旧版自定义核心技能未列出它们也可用。复查仍需满足主动辅助条件。
+
+### 3.6.0 新增工具
+
+[166 项工具与参数](Tool-Reference.md) · [玩家工具](Player-Workbench.md) · [现场与工程](Field-Engineering.md) · [地图与选区](Atlas-Plugins.md) · [互通与语音](Network-Plugins.md) · [经济与 RPG](Gameplay-Plugins.md) · [全部插件](Plugin-Integrations.md)
+
+| 技能 | 工具 | 示例 |
+|---|---|---|
+| `pack-audit` | `locate_stack`, `pickup_capacity`, `merge_stacks`, `hotbar_plan`, `supply_checklist` | 背包里的火把都在哪几格？ |
+| `enchant-lab` | `compare_gear`, `enchant_compatibility`, `find_enchantment`, `mending_queue` | 对比背包第一格和第二格的装备 |
+| `combat-kit` | `ranged_readiness`, `defense_profile`, `attack_readiness`, `item_cooldowns`, `flight_supplies` | 我的弓弩和弹药准备好了吗？ |
+| `player-coach` | `potion_stock`, `effect_timeline`, `choose_food`, `hazard_status`, `movement_profile`, `experience_goal`, `item_history`, `mob_history` | 背包里有哪些药水，分别有什么效果？ |
+| `field-survey` | `dimension_traits`, `border_clearance`, `altitude_range`, `daylight_window`, `local_climate` | 这个维度能用床或重生锚吗？ |
+| `orienteering` | `compass_bearing`, `chunk_layout`, `local_offset`, `travel_waypoints` | 指南针指向哪里，我该往哪边转？ |
+| `construction` | `circle_plan`, `dome_layers`, `gable_roof`, `stair_layout`, `irrigation_grid` | 半径 12 的圆环每排怎么摆？ |
+| `circuits` | `repeater_delay`, `signal_reach`, `comparator_output` | 红石电路要延迟 17 个红石刻，中继器怎么调？ |
+| `worldedit` | `worldedit_selection`, `worldedit_materials` | 我的创世神选区多大，超出本次编辑上限了吗？ |
+| `bluemap` | `bluemap_world`, `bluemap_visibility` | 当前世界在 BlueMap 上有哪几张地图？ |
+| `dynmap` | `dynmap_privacy` | Dynmap 上别人能看到我的位置吗？ |
+| `squaremap` | `squaremap_status` | 这个世界开了 squaremap 吗，我的标记隐藏了吗？ |
+| `plotsquared` | `plotsquared_here`, `plotsquared_limit` | 我脚下是哪块地皮，我是成员吗？ |
+| `gsit` | `gsit_pose` | 我现在是 GSit 的坐姿还是爬行状态？ |
+| `libsdisguises` | `disguise_status` | 我的伪装是什么，我能看见自己的变身吗？ |
+| `viaversion` | `via_client`, `via_versions` | ViaVersion 识别到我的客户端版本是多少？ |
+| `geyser` | `geyser_session`, `geyser_versions` | 我现在是通过 Geyser 用基岩版连进来的吗？ |
+| `floodgate` | `floodgate_controls`, `floodgate_link` | Floodgate 识别出我用的是触摸还是手柄？ |
+| `tab` | `tab_visibility`, `tab_group` | TAB 里我的计分板和界面开关是什么状态？ |
+| `protocollib` | `protocol_diagnostics` | 用 ProtocolLib 比对我和服务器的协议号 |
+| `voicechat` | `voicechat_access` | 我能用语音聊天说话、收听和加入小组吗？ |
+| `playerpoints` | `playerpoints_balance`, `playerpoints_budget` | 我的 PlayerPoints 点券有多少？ |
+| `excellenteconomy` | `excellent_currencies`, `excellent_balance`, `excellent_exchange_quote` | ExcellentEconomy 提供哪些货币？ |
+| `cmi` | `cmi_homes`, `cmi_status` | 列出我的 CMI 家园 |
+| `mythicmobs` | `mythicmobs_nearby` | 我附近能看到哪些 MythicMobs 怪物，几级？ |
+| `mmoitems` | `mmoitems_item`, `mmoitems_equipment` | 帮我识别手里的 MMOItems 物品 |
+| `superiorskyblock` | `superior_island`, `superior_limits` | 我的 SuperiorSkyblock2 空岛发展如何？ |
 
 ### 发现、任务与会话
 

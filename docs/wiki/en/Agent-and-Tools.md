@@ -49,7 +49,7 @@ sequenceDiagram
 
 ### How tools are selected
 
-In 3.5.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
+In 3.6.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
 
 “Take me home and check my balance” can surface navigation and economy together. Reading a skill or searching by task adds more declarations on the next step. Ranking only controls visibility. The server checks permissions and arguments at execution. Search cannot unlock restricted tools.
 
@@ -79,9 +79,50 @@ A new question can interrupt a running background turn. Ordinary follow-up quest
 
 See [Agent Runtime](Agent-Runtime.md) for phases, full configuration, cost, examples and troubleshooting.
 
+### How shortlisting works
+
+- A local BM25 index matches IDs, bilingual examples and aliases. Text is Unicode-normalized and case-folded. Adjacent Chinese character pairs support partial matches. Routing also incorporates skill keywords, tool descriptions, recent questions and the active goal. Retrieval does not contact an embedding provider.
+- Short follow-ups reuse the previous question. Recent IDs such as `update_plan` stay intact to avoid matching unrelated planning tools. Recheck live state when earlier results may be stale.
+- A successful inventory lookup can surface capacity, stack merging and supply checks. A selection read can surface material estimation. These links add at most six authorized declarations per turn. Scene tools have their own expansion. Surfacing a declaration never executes it.
+- `panda tools` searches examples within the caller’s eligible set. Exact plugin names and integration IDs narrow results to that integration. Browsing uses no model calls. Click to fill an editable chat message, then send it separately.
+
 ## 🛠️ Tool catalog
 
-Version 3.5.0 includes 53 built-in skills. The tables list 95 registrable tools and two discovery functions. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
+Version 3.6.0 includes 80 built-in skills. The tables list 166 registrable tools and two discovery functions. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
+
+### New in 3.6.0
+
+[166 tools and parameters](Tool-Reference.md) · [Player tools](Player-Workbench.md) · [Field and engineering](Field-Engineering.md) · [Maps and selections](Atlas-Plugins.md) · [Clients and voice](Network-Plugins.md) · [Economy and RPG](Gameplay-Plugins.md) · [All integrations](Plugin-Integrations.md)
+
+| Skill | Tools | Example |
+|---|---|---|
+| `pack-audit` | `locate_stack`, `pickup_capacity`, `merge_stacks`, `hotbar_plan`, `supply_checklist` | Find torch stacks by slot in my inventory |
+| `enchant-lab` | `compare_gear`, `enchant_compatibility`, `find_enchantment`, `mending_queue` | Compare the gear in the first two slots |
+| `combat-kit` | `ranged_readiness`, `defense_profile`, `attack_readiness`, `item_cooldowns`, `flight_supplies` | Check my bow, crossbow and ammunition |
+| `player-coach` | `potion_stock`, `effect_timeline`, `choose_food`, `hazard_status`, `movement_profile`, `experience_goal`, `item_history`, `mob_history` | List the potions I carry and their effects |
+| `field-survey` | `dimension_traits`, `border_clearance`, `altitude_range`, `daylight_window`, `local_climate` | How do beds and respawn anchors work in this dimension? |
+| `orienteering` | `compass_bearing`, `chunk_layout`, `local_offset`, `travel_waypoints` | Which way should I turn toward my compass target? |
+| `construction` | `circle_plan`, `dome_layers`, `gable_roof`, `stair_layout`, `irrigation_grid` | Give row spans for a radius 12 ring |
+| `circuits` | `repeater_delay`, `signal_reach`, `comparator_output` | Set repeaters for 17 redstone ticks of delay |
+| `worldedit` | `worldedit_selection`, `worldedit_materials` | How big is my WorldEdit selection and what is my edit limit? |
+| `bluemap` | `bluemap_world`, `bluemap_visibility` | Which BlueMap maps cover this world? |
+| `dynmap` | `dynmap_privacy` | What are my Dynmap privacy settings? |
+| `squaremap` | `squaremap_status` | Is this world on squaremap and am I hidden? |
+| `plotsquared` | `plotsquared_here`, `plotsquared_limit` | Which PlotSquared plot am I on and am I a member? |
+| `gsit` | `gsit_pose` | Am I sitting, posing or crawling through GSit? |
+| `libsdisguises` | `disguise_status` | Check my current LibsDisguises disguise and self view |
+| `viaversion` | `via_client`, `via_versions` | Which client version does ViaVersion see for me? |
+| `geyser` | `geyser_session`, `geyser_versions` | Am I connected through Geyser Bedrock? |
+| `floodgate` | `floodgate_controls`, `floodgate_link` | What input method does Floodgate detect? |
+| `tab` | `tab_visibility`, `tab_group` | Check my TAB interface visibility |
+| `protocollib` | `protocol_diagnostics` | Compare my client and server protocol with ProtocolLib |
+| `voicechat` | `voicechat_access` | Check my Simple Voice Chat permissions |
+| `playerpoints` | `playerpoints_balance`, `playerpoints_budget` | What is my PlayerPoints balance? |
+| `excellenteconomy` | `excellent_currencies`, `excellent_balance`, `excellent_exchange_quote` | List configured ExcellentEconomy currencies |
+| `cmi` | `cmi_homes`, `cmi_status` | Which CMI homes do I have? |
+| `mythicmobs` | `mythicmobs_nearby` | Which MythicMobs are visible nearby and what levels are they? |
+| `mmoitems` | `mmoitems_item`, `mmoitems_equipment` | Identify my held MMOItems item |
+| `superiorskyblock` | `superior_island`, `superior_limits` | Check my SuperiorSkyblock2 island progress |
 
 ### Discovery, tasks and sessions
 

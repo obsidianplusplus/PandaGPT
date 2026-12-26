@@ -37,7 +37,10 @@ class SkillLibraryTest {
                 .register(MemoryTools.create(plugin))
                 .register(InspectTools.create(plugin))
                 .register(ExpeditionTools.create(plugin))
-                .register(PlanningTools.create(plugin));
+                .register(PlanningTools.create(plugin))
+                .register(FieldTools.create(plugin))
+                .register(EngineeringTools.create())
+                .register(PlayerWorkbenchTools.create(plugin));
         // 外部插件的 API 在测试类路径上，可以实例化全部适配器检查技能与工具的对应关系。
         Set<String> integrationIds = new HashSet<>();
         for (var spec : cn.panda.pandagpt.integration.Integrations.SPECS) {
@@ -67,6 +70,43 @@ class SkillLibraryTest {
         }
         // 每个工具都必须由某个技能启用，否则模型永远看不到它。
         registry.all().forEach(tool -> assertTrue(owned.contains(tool.name()), tool.name() + " has no skill"));
+        assertEquals(166, owned.size());
+        assertEquals(38, integrationIds.size());
+        assertEquals(80, skills.all().size());
+        assertEquals(owned, ToolExamples.all().keySet());
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        try (var input = getClass().getResourceAsStream("/plugin.yml")) {
+            assertNotNull(input);
+            config.load(new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        for (var spec : cn.panda.pandagpt.integration.Integrations.SPECS) {
+            assertTrue(config.getStringList("softdepend").contains(spec.plugin()), spec.plugin());
+            assertTrue(skills.all().stream().anyMatch(s -> s.requires().contains(spec.id())), spec.id());
+        }
+        var real = new java.util.LinkedHashMap<String, AgentTool>();
+        registry.all().forEach(tool -> real.put(tool.name(), tool));
+        for (var row : ToolExamples.all().values())
+            for (var prompt : java.util.List.of(row.zh(), row.en())) {
+                var router =
+                        new ToolRouter(skills, real, java.util.List.of(cn.panda.pandagpt.ai.Message.user(prompt)), "");
+                var initial = router.declarations();
+                assertTrue(
+                        initial.stream()
+                                .anyMatch(d -> d.get("name").getAsString().equals(row.name())),
+                        prompt);
+                assertTrue(initial.size() <= 14);
+            }
+        if (Boolean.getBoolean("pandagpt.exportTools")) {
+            var declarations =
+                    registry.all().stream().map(AgentTool::declaration).toList();
+            Files.writeString(
+                    Path.of("target/tool-declarations.json"),
+                    new com.google.gson.GsonBuilder()
+                            .disableHtmlEscaping()
+                            .setPrettyPrinting()
+                            .create()
+                            .toJson(declarations));
+        }
         String catalogue = skills.catalog();
         assertTrue(catalogue.contains("## Skill: panda"));
         assertTrue(catalogue.contains("- vision:"));

@@ -36,6 +36,44 @@ class IntegrationsTest {
     }
 
     @Test
+    void unloadingAndReplacingAnOlderPluginInvalidatesBothSearchAndCalls() {
+        var manager = mock(PluginManager.class);
+        var owner = mock(org.bukkit.plugin.Plugin.class);
+        var player = mock(Player.class);
+        var self = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(self);
+        when(player.isOnline()).thenReturn(true);
+        when(player.hasPermission("pandagpt.use")).thenReturn(true);
+        when(manager.getPlugin("Essentials")).thenReturn(owner);
+        when(owner.isEnabled()).thenReturn(true);
+        var ctx = new ToolContext(player, new AgentTurn(self, AgentTurn.Kind.CONVERSATION), "en_US");
+        var count = new java.util.concurrent.atomic.AtomicInteger();
+        var delegate = cn.panda.pandagpt.agent.AgentTool.readOnlyOf(
+                "fixture",
+                "read",
+                new JsonObject(),
+                p -> true,
+                null,
+                (c, a) -> cn.panda.pandagpt.agent.ToolResult.ok("read" + count.incrementAndGet()));
+        var tool = Integrations.bind(manager, "essentials", List.of(delegate)).getFirst();
+        assertTrue(tool.independentRead());
+        assertTrue(tool.available(player));
+        assertEquals("read1", tool.call(ctx, new JsonObject()).join().content());
+        when(owner.isEnabled()).thenReturn(false);
+        assertFalse(tool.available(player));
+        assertEquals(
+                cn.panda.pandagpt.agent.ToolResult.State.ERROR,
+                tool.call(ctx, new JsonObject()).join().state());
+        when(owner.isEnabled()).thenReturn(true);
+        when(manager.getPlugin("Essentials")).thenReturn(mock(org.bukkit.plugin.Plugin.class));
+        assertFalse(tool.available(player));
+        assertEquals(
+                cn.panda.pandagpt.agent.ToolResult.State.ERROR,
+                tool.call(ctx, new JsonObject()).join().state());
+        assertEquals(1, count.get());
+    }
+
+    @Test
     void everyAdapterLoadsAndToolNamesAreUnique() throws Exception {
         var plugin = mock(ChatGPTIntegration.class);
         Set<String> names = new HashSet<>();

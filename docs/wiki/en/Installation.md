@@ -21,7 +21,9 @@
 
 ### 1️⃣ Install the plugin
 
-Download `PandaGPT-3.5.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
+Download `PandaGPT-3.6.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
+
+**Upgrading to 3.6.0**　Stop the server and back up the JAR and `plugins/PandaGPT/`. Keep config version 3. After restart, try `panda tools circle` locally, run `/pandaadmin integrations PlayerName` and review [new permissions](Permissions-and-Admin.md). To roll back, stop the server and restore the matching JAR and data together.
 
 The first start creates:
 
@@ -30,7 +32,7 @@ plugins/PandaGPT/
 ├── config.yml          # main configuration
 ├── knowledge.md        # server documentation (rules, gameplay, plugins)
 ├── lang/*.yml          # 12 language files, editable
-├── skills/*.md         # 53 skills: edit, add or disable
+├── skills/*.md         # 80 skills: edit, add or disable
 ├── prompts/*.md        # system.md, proactive.md, runtime.md
 ├── assets/             # auto-downloaded official textures (vanilla-26.3.zip)
 ├── memory/<UUID>.json  # places, goals, notes and game memory (v3)
@@ -124,7 +126,7 @@ Reloads and restarts clear working plans and pending checks rather than restorin
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-The JAR is written to `target/PandaGPT-3.5.0.jar`. See [Development](Development.md) for details.
+The JAR is written to `target/PandaGPT-3.6.0.jar`. See [Development](Development.md) for details.
 
 <!-- nav:bottom -->
 ---

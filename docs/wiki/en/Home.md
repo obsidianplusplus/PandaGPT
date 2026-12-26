@@ -12,11 +12,17 @@
 
 **A zero-command Minecraft AI agent that sees, remembers, looks things up and reminds you. Players just talk.**
 
-Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 19 plugin integrations · 53 skills · 12 languages
+Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 38 plugin integrations · 80 skills · 12 languages
 
 </div>
 
 ---
+
+## 3.6.0 quick reference
+
+Try `panda tools` and `panda plugins`. Compare access with `/pandaadmin integrations PlayerName`.
+
+[166 tools and parameters](Tool-Reference.md) · [Player tools](Player-Workbench.md) · [Field and engineering](Field-Engineering.md) · [Maps and selections](Atlas-Plugins.md) · [Clients and voice](Network-Plugins.md) · [Economy and RPG](Gameplay-Plugins.md) · [All integrations](Plugin-Integrations.md)
 
 ## 🧭 Start here
 
@@ -37,7 +43,7 @@ Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 19 plugin 
 - 💬 [Talking to Panda](Talking-to-Panda.md): how the zero-command interface works, with lots of examples
 
 ### How it works
-- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 95 tools
+- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 166 tools
 - 🧭 [Agent Runtime](Agent-Runtime.md): model-maintained plans, activity interpretations and bounded checks
 - 🧠 [Game Memory & Distillation](Game-Memory.md): recover the right event, fact, plan or lesson when needed
 - 📜 [Skills & Prompts](Skills-and-Prompts.md): progressively disclosed skills and how to write your own
@@ -66,7 +72,7 @@ Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 19 plugin 
 flowchart LR
     P["🎮 Player<br/>panda what is this?"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
     A -->|load_skill| S["📜 Skills"]
-    A -->|tool calls| T["🛠️ 95 tools<br/>bounded concurrent reads"]
+    A -->|tool calls| T["🛠️ 166 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World / inventory / memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision reconstruction"]

@@ -1,10 +1,14 @@
 package cn.panda.pandagpt.integration;
 
+import cn.panda.pandagpt.agent.AgentTool;
+import cn.panda.pandagpt.agent.ToolResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.bukkit.Server;
+import org.bukkit.plugin.PluginManager;
 
 /**
  * 外部插件集成的登记与探测。
@@ -72,7 +76,46 @@ public final class Integrations {
                     "multiverse",
                     "Multiverse-Core",
                     "cn.panda.pandagpt.integration.MultiverseAdapter",
-                    "Multiverse-Core 5 可见世界与访问范围、模式、PvP 和费用"));
+                    "Multiverse-Core 5 可见世界与访问范围、模式、PvP 和费用"),
+            new Spec("worldedit", "WorldEdit", "cn.panda.pandagpt.integration.WorldEditAdapter", "现有选区、尺寸、会话上限和手持方块用量"),
+            new Spec("bluemap", "BlueMap", "cn.panda.pandagpt.integration.AtlasAdapters$BlueMap", "当前世界加载的地图与本人标记开关"),
+            new Spec("dynmap", "dynmap", "cn.panda.pandagpt.integration.AtlasAdapters$Dynmap", "本人地图可见标志及玩家信息保护"),
+            new Spec(
+                    "squaremap",
+                    "squaremap",
+                    "cn.panda.pandagpt.integration.AtlasAdapters$Squaremap",
+                    "当前世界制图状态及本人隐藏标记"),
+            new Spec(
+                    "plotsquared",
+                    "PlotSquared",
+                    "cn.panda.pandagpt.integration.AtlasAdapters$Plots",
+                    "脚下地皮、本人关联和领地数量上限"),
+            new Spec("gsit", "GSit", "cn.panda.pandagpt.integration.AtlasAdapters$GSit", "本人坐姿、造型和爬行状态"),
+            new Spec(
+                    "libsdisguises",
+                    "LibsDisguises",
+                    "cn.panda.pandagpt.integration.AtlasAdapters$Disguise",
+                    "本人主伪装类型及第一人称显示"),
+            new Spec("viaversion", "ViaVersion", "cn.panda.pandagpt.integration.ViaVersionAdapter", "当前协议及服务器版本互通范围"),
+            new Spec("geyser", "Geyser-Spigot", "cn.panda.pandagpt.integration.GeyserAdapter", "基岩版会话和桥接版本"),
+            new Spec("floodgate", "floodgate", "cn.panda.pandagpt.integration.FloodgateAdapter", "基岩版输入方式及账户关联状态"),
+            new Spec("tab", "TAB", "cn.panda.pandagpt.integration.TabAdapter", "本人界面开关和显示组"),
+            new Spec("protocollib", "ProtocolLib", "cn.panda.pandagpt.integration.ProtocolLibAdapter", "玩家与服务器协议读数"),
+            new Spec("voicechat", "voicechat", "cn.panda.pandagpt.integration.VoicechatAdapter", "语音服务与本人收听、发言和入组权限"),
+            new Spec("playerpoints", "PlayerPoints", "cn.panda.pandagpt.integration.PlayerPointsAdapter", "本人点券与目标缺口"),
+            new Spec(
+                    "excellenteconomy",
+                    "ExcellentEconomy",
+                    "cn.panda.pandagpt.integration.ExcellentEconomyAdapter",
+                    "多币种目录、本人余额和兑换试算"),
+            new Spec("cmi", "CMI", "cn.panda.pandagpt.integration.CmiAdapter", "本人住宅与在线状态"),
+            new Spec("mythicmobs", "MythicMobs", "cn.panda.pandagpt.integration.MythicMobsAdapter", "可见的自定义怪物与等级"),
+            new Spec("mmoitems", "MMOItems", "cn.panda.pandagpt.integration.MmoItemsAdapter", "装备栏 RPG 物品识别与套装清单"),
+            new Spec(
+                    "superiorskyblock",
+                    "SuperiorSkyblock2",
+                    "cn.panda.pandagpt.integration.SuperiorSkyblockAdapter",
+                    "本人空岛发展与边界空间"));
 
     /** 探测结果：已启用的适配器与加载失败的集成。 */
     public record Detected(List<Integration> active, List<String> failed) {
@@ -106,6 +149,42 @@ public final class Integrations {
             }
         }
         return new Detected(List.copyOf(active), List.copyOf(failed));
+    }
+
+    /** Bind the registry to this exact installation, including older adapters that predate API validation. */
+    public static List<AgentTool> bind(PluginManager manager, String id, List<AgentTool> tools) {
+        var name = SPECS.stream()
+                .filter(s -> s.id().equals(id))
+                .findFirst()
+                .orElseThrow()
+                .plugin();
+        var owner = manager.getPlugin(name);
+        if (owner == null) return List.of();
+        return tools.stream()
+                .map(tool -> {
+                    java.util.function.Predicate<org.bukkit.entity.Player> eligible = p -> owner.isEnabled()
+                            && manager.getPlugin(name) == owner
+                            && p.isOnline()
+                            && p.hasPermission("pandagpt.use")
+                            && tool.available(p);
+                    var bound = AgentTool.async(
+                            tool.name(),
+                            tool.description(),
+                            tool.parameters(),
+                            eligible,
+                            tool.activity(),
+                            (context, args) -> {
+                                var player = context.player();
+                                if (context.turn() == null
+                                        || !context.turn().player().equals(player.getUniqueId())
+                                        || !eligible.test(player))
+                                    return CompletableFuture.completedFuture(ToolResult.error(
+                                            "Plugin, permission or session changed. Query unavailable."));
+                                return tool.call(context, args);
+                            });
+                    return tool.independentRead() ? AgentTool.readOnly(bound) : bound;
+                })
+                .toList();
     }
 
     /** 按类名加载适配器；测试中也用它在类路径上实例化全部适配器。 */

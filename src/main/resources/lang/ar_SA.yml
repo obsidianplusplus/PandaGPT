@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda نصيحة]"
   reminder: "[Panda تذكير]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "تم مسح جلسات Panda والملاحظات ولقطات الرؤية والإجراءات المعلّقة؛ يجب مسح الأماكن المحفوظة بشكل منفصل."
   reloaded: "تمت إعادة تحميل إعدادات Panda."
   reload_failed: "فشلت إعادة التحميل؛ ما زالت الإعدادات السابقة مفعّلة: {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "هبوط أو لم تُرصد أرضية"
   blocked: "عائق"
   water: "ماء"
+
+toolbox:
+  title: "البحث عن أدوات"
+  ecosystem: "الإضافات"
+  plugins: "عدد التكاملات المتاحة {0}. انقر ثم أرسل لعرض الأمثلة."
+  header: "عدد النتائج {0} · الصفحة {1}/{2}. انقر على المثال لإدراجه في الدردشة."
+  empty: "لا توجد أدوات متاحة مطابقة."

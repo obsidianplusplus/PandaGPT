@@ -11,6 +11,21 @@ public final class TurnEvidence {
     public record Receipt(String tool, String reference, boolean partial) {}
 
     private static final Set<String> REFERABLE = Set.of(
+            "locate_stack",
+            "merge_stacks",
+            "supply_checklist",
+            "find_enchantment",
+            "compare_gear",
+            "mending_queue",
+            "hotbar_plan",
+            "potion_stock",
+            "choose_food",
+            "travel_waypoints",
+            "circle_plan",
+            "dome_layers",
+            "excellent_currencies",
+            "mmoitems_equipment",
+            "mythicmobs_nearby",
             "expedition_check",
             "food_supply",
             "gear_durability",
@@ -68,8 +83,12 @@ public final class TurnEvidence {
         if (result.state() == ToolResult.State.ERROR || result.state() == ToolResult.State.PARTIAL) return;
         successes.add(name);
         // Optional-material calculators can give pure geometry/ratio results without checking inventory.
-        if (!name.equals("building_materials") && !name.equals("batch_budget")
-                || result.content().contains(" carried=")) verifiedReads.add(name);
+        boolean checked = switch (name) {
+            case "building_materials", "batch_budget" -> result.content().contains(" carried=");
+            case "worldedit_materials" -> result.content().contains("\"stock_by_material\"");
+            default -> true;
+        };
+        if (checked) verifiedReads.add(name);
         if (REFERABLE.contains(name)) {
             String content = result.content();
             // Keep whole candidate rows. Never use a clipped row or import an image as text.
@@ -183,8 +202,35 @@ public final class TurnEvidence {
                     "batch_budget",
                     "storage_capacity",
                     "gathering_budget",
-                    "inspect_item"),
-            claim("我.{0,6}(?:还有多少钱|有多少钱|余额|存款)|my balance", "economy_balance"),
+                    "inspect_item",
+                    "locate_stack",
+                    "pickup_capacity",
+                    "merge_stacks",
+                    "hotbar_plan",
+                    "supply_checklist",
+                    "compare_gear",
+                    "enchant_compatibility",
+                    "find_enchantment",
+                    "mending_queue",
+                    "ranged_readiness",
+                    "defense_profile",
+                    "attack_readiness",
+                    "item_cooldowns",
+                    "flight_supplies",
+                    "potion_stock",
+                    "choose_food",
+                    "mmoitems_item",
+                    "mmoitems_equipment",
+                    "itemsadder_item",
+                    "oraxen_item",
+                    "worldedit_materials"),
+            claim(
+                    "我.{0,6}(?:还有多少钱|有多少钱|余额|存款)|my balance",
+                    "economy_balance",
+                    "playerpoints_balance",
+                    "playerpoints_budget",
+                    "excellent_balance"),
+            claim("我(?:的)?(?:现在|还)?有多少点券|my playerpoints balance", "playerpoints_balance", "playerpoints_budget"),
             claim(
                     "左边那个|右边那个|我面前|我眼前|我的准星|我视野里|画面左|画面右|what am i looking at",
                     "look",

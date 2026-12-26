@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda Conseil]"
   reminder: "[Panda Rappel]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Sessions, observations, captures visuelles et actions en attente de Panda effacées ; les lieux enregistrés doivent être effacés séparément."
   reloaded: "Configuration de Panda rechargée."
   reload_failed: "Échec du rechargement ; la configuration précédente reste active : {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "Dénivelé ou sol non détecté"
   blocked: "Obstacle"
   water: "Eau"
+
+toolbox:
+  title: "Rechercher un outil"
+  ecosystem: "Extensions"
+  plugins: "{0} intégrations disponibles. Cliquez et envoyez pour voir les exemples."
+  header: "{0} résultats · Page {1}/{2}. Cliquez pour remplir la zone de discussion."
+  empty: "Aucun outil disponible ne correspond."

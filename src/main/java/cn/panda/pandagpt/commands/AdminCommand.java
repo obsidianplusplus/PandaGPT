@@ -18,7 +18,8 @@ import org.bukkit.command.TabCompleter;
  * <p>玩家没有任何命令，一切都通过在聊天中和 Panda 说话完成。线程：服务器主线程。
  */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> ACTIONS = List.of("reload", "status", "clearchat", "models", "model");
+    private static final List<String> ACTIONS =
+            List.of("reload", "status", "clearchat", "models", "model", "integrations");
 
     private final ChatGPTIntegration plugin;
 
@@ -44,6 +45,14 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                         "admin.reload_failed",
                         ChatGPTIntegration.describe(sender, failure));
             }
+            return true;
+        }
+        if ((args.length == 1 || args.length == 2) && args[0].equalsIgnoreCase("integrations")) {
+            var player = args.length == 2 ? plugin.getServer().getPlayerExact(args[1]) : null;
+            sender.sendMessage(Component.text(
+                    args.length == 2 && player == null
+                            ? "Player offline"
+                            : plugin.service().integrationStatus(player)));
             return true;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("status")) {

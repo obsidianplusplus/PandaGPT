@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda Совет]"
   reminder: "[Panda Напоминание]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Сессии, наблюдения, снимки зрения и ожидающие действия Panda очищены; сохранённые места нужно очищать отдельно."
   reloaded: "Конфигурация Panda перезагружена."
   reload_failed: "Перезагрузка не удалась; продолжает действовать прежняя конфигурация: {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "Перепад высоты или нет опоры"
   blocked: "Преграда"
   water: "Вода"
+
+toolbox:
+  title: "Поиск инструментов"
+  ecosystem: "Плагины"
+  plugins: "Доступно интеграций — {0}. Нажмите и отправьте сообщение для просмотра примеров."
+  header: "Найдено — {0} · Страница {1}/{2}. Нажмите на пример для вставки в чат."
+  empty: "Нет подходящих доступных инструментов."

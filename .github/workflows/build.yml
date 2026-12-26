@@ -20,11 +20,18 @@ jobs:
           mvn --batch-mode --no-transfer-progress -q compile dependency:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/cp.txt" -Dmdep.includeScope=compile
           java -cp "target/classes:$(cat "$RUNNER_TEMP/cp.txt")" cn.panda.pandagpt.vision.texture.VanillaAssets 26.3 "$RUNNER_TEMP/pandagpt-assets.zip"
       - name: Verify on Java 25 and Paper 26.3 with real PNG assets
-        run: mvn --batch-mode --no-transfer-progress -Dpandagpt.test.assets="$RUNNER_TEMP/pandagpt-assets.zip" clean verify
+        run: mvn --batch-mode --no-transfer-progress -Dpandagpt.test.assets="$RUNNER_TEMP/pandagpt-assets.zip" -Dpandagpt.exportTools=true clean verify
+      - name: Check both tool references against registry schemas and example prompts
+        run: python3 tools/tool_reference.py --check
       - uses: actions/upload-artifact@v4
         with:
           name: PandaGPT-Paper-26.3
           path: |
-            target/PandaGPT-3.5.0.jar
+            target/PandaGPT-3.6.0.jar
             target/performance-results.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PandaGPT-Handbook-3.6.0-zh
+          path: docs/handbook-3.6.0.zh.html
           if-no-files-found: error

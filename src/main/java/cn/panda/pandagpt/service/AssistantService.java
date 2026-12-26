@@ -30,6 +30,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import java.time.Clock;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -270,6 +271,15 @@ public final class AssistantService implements AutoCloseable {
         UUID id = player.getUniqueId();
         Session previous = sessions.get(id);
         String current = previous == null ? ModelCatalog.DEFAULT : previous.model;
+        if (ToolMenu.handles(text)) {
+            ToolMenu.show(
+                    player,
+                    settings.trigger(),
+                    text,
+                    skills,
+                    toolsFor(player, AgentTurn.Kind.CONVERSATION).keySet());
+            return true;
+        }
         switch (text.toLowerCase(java.util.Locale.ROOT)) {
             case "玩法", "帮助", "幫助", "示例", "examples", "help" -> {
                 ChatMenu.help(
@@ -1168,6 +1178,52 @@ public final class AssistantService implements AutoCloseable {
                 .toList();
         expired.forEach(this::clear);
         actions.expire();
+    }
+
+    /** Never calls a plugin's data readers. Report the same eligibility checks used to build this turn. */
+    public String integrationStatus(Player target) {
+        if (target != null && !target.hasPermission("pandagpt.use")) return "Blocked: pandagpt.use";
+        var detected = plugin.integrations();
+        var active = detected.ids();
+        var disabled = settings.features().disabledIntegrations();
+        var allowed = target == null
+                ? skills.enabledTools()
+                : toolsFor(target, AgentTurn.Kind.CONVERSATION).keySet();
+        var missing = new ArrayList<String>();
+        var out = new StringBuilder("PandaGPT integrations · ")
+                .append(active.size())
+                .append("/")
+                .append(cn.panda.pandagpt.integration.Integrations.SPECS.size());
+        for (var spec : cn.panda.pandagpt.integration.Integrations.SPECS) {
+            String id = spec.id();
+            String state;
+            var pm = plugin.getServer().getPluginManager();
+            if (disabled.contains(id)) state = "disabled by config";
+            else if (detected.failed().contains(id)) state = "API mismatch (see startup log)";
+            else if (!pm.isPluginEnabled(spec.plugin())) {
+                if (pm.getPlugin(spec.plugin()) == null) {
+                    missing.add(id);
+                    continue;
+                }
+                state = "plugin disabled";
+            } else if (!active.contains(id)) state = "reload required";
+            else if (skills.get(id) == null) state = "skill disabled";
+            else {
+                var here = skills.get(id).tools().stream()
+                        .filter(allowed::contains)
+                        .toList();
+                state = here.isEmpty()
+                        ? "no eligible tools"
+                        : (target == null ? "skill tools: " : "available: ") + String.join(", ", here);
+            }
+            out.append("\n")
+                    .append(spec.plugin())
+                    .append(" [")
+                    .append(id)
+                    .append("] ")
+                    .append(state);
+        }
+        return out.append("\nAbsent: ").append(String.join(", ", missing)).toString();
     }
 
     public String diagnose(Player player) {

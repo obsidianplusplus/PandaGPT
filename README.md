@@ -14,12 +14,12 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.5.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.6.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
 ![Providers](https://img.shields.io/badge/模型预设-20%2B自定义-8957e5?style=flat-square)
-![Integrations](https://img.shields.io/badge/插件集成-19-d29922?style=flat-square)
-![Skills](https://img.shields.io/badge/技能-53-0a7ea4?style=flat-square)
+![Integrations](https://img.shields.io/badge/插件集成-38-d29922?style=flat-square)
+![Skills](https://img.shields.io/badge/技能-80-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/语言-12-cf222e?style=flat-square)
 
 [✨ 亮点](#-亮点) · [🎬 体验](#-一段对话) · [🚀 快速开始](#-快速开始) · [🤖 模型](#-支持的模型) · [🧩 功能](#-功能全景) · [🔌 插件](#-插件生态) · [📚 Wiki](docs/wiki/zh/Home.md) · [📝 更新日志](CHANGELOG.md)
@@ -41,7 +41,7 @@
 <td width="33%" valign="top">
 
 ### 🧠 真正的 Agent
-从 95 个工具和 53 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
+从 166 个工具和 80 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
 
 </td>
 <td width="33%" valign="top">
@@ -61,7 +61,7 @@
 <td valign="top">
 
 ### 🔌 懂你的服务器
-对接 Vault、LuckPerms、WorldGuard、Towny、Essentials 等 19 个插件，并通过 PlaceholderAPI 覆盖更多。
+对接 Vault、LuckPerms、WorldGuard、Towny、Essentials 等 38 个插件，并通过 PlaceholderAPI 覆盖更多。
 
 </td>
 <td valign="top">
@@ -72,6 +72,22 @@
 </td>
 </tr>
 </table>
+
+## 3.6.0 · 找到能用的功能
+
+新增 **71 个工具、19 个插件适配、27 个技能**。其中 22 个玩家工具和 17 个现场与工程工具无需第三方插件。另有 32 个工具按已安装的插件开放。
+
+| 在聊天框里输入 | 可以看到什么 |
+|---|---|
+| `panda 功能`、`panda 功能 2` | 在本地浏览和翻页。每页 6 个可用示例，点击只会填入聊天框 |
+| `panda 功能 红石`、`panda 功能 WorldEdit` | 按主题或指定插件查找功能。悬停示例查看工具 ID |
+| `panda 插件` | 只列出当前玩家有可用工具的插件。点击名称后发送，查看这一项的示例 |
+| `panda 我背包满了，哪些堆能合并？` | 计算可腾出的格数和移动顺序，物品仍由你自己整理 |
+| `panda 帮我算半径 12 的圆顶，每层要多少材料？` | 按尺寸计算每一层和整个圆顶的用料 |
+
+浏览目录不调用模型。发送实际问题后，AI 按当前权限选择工具。管理员可用 `/pandaadmin integrations 玩家名` 排查插件、接口和权限状态。菜单有 12 种语言，问法示例提供中文和英文。
+
+[离线中文手册](docs/handbook-3.6.0.zh.html)（下载后在浏览器打开，支持搜索、筛选与复制） · [166 项工具与参数](docs/wiki/zh/Tool-Reference.md) · [玩家工具](docs/wiki/zh/Player-Workbench.md) · [现场与工程](docs/wiki/zh/Field-Engineering.md) · [地图与选区](docs/wiki/zh/Atlas-Plugins.md) · [互通与语音](docs/wiki/zh/Network-Plugins.md) · [经济与 RPG](docs/wiki/zh/Gameplay-Plugins.md) · [全部插件](docs/wiki/zh/Plugin-Integrations.md)
 
 ## 3.5.0 视觉升级
 
@@ -134,7 +150,7 @@
 
 > 环境：**Paper 26.3** · **Java 25** · 一个支持工具调用的模型 API 密钥
 
-**1. 安装**：把 `PandaGPT-3.5.0.jar` 放进 `plugins/` 并重启。
+**1. 安装**：把 `PandaGPT-3.6.0.jar` 放进 `plugins/` 并重启。
 
 **2. 填写密钥**：编辑 `plugins/PandaGPT/config.yml`
 
@@ -233,8 +249,8 @@ panda:
 ```mermaid
 flowchart LR
     P["🎮 玩家说话"] --> A["🧠 Agent<br/>系统提示 + 技能目录"]
-    A -->|load_skill| S["📜 53 个技能"]
-    A -->|调用工具| T["🛠️ 95 个工具<br/>独立只读工具受控并发"]
+    A -->|load_skill| S["📜 80 个技能"]
+    A -->|调用工具| T["🛠️ 166 个工具<br/>独立只读工具受控并发"]
     T --> W["🌍 世界 · 背包 · 记忆"]
     T --> I["🔌 插件 API"]
     T --> V["👁️ 视觉重建"]
@@ -319,7 +335,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物：`target/PandaGPT-3.5.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
+产物：`target/PandaGPT-3.6.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
 
 ---
 

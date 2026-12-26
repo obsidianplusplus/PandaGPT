@@ -90,10 +90,37 @@ public final class SkillLibrary {
             "teleport",
             "towny",
             "trading",
-            "vision");
+            "vision",
+            "worldedit",
+            "bluemap",
+            "dynmap",
+            "squaremap",
+            "plotsquared",
+            "gsit",
+            "libsdisguises",
+            "viaversion",
+            "geyser",
+            "floodgate",
+            "tab",
+            "protocollib",
+            "voicechat",
+            "playerpoints",
+            "excellenteconomy",
+            "cmi",
+            "mythicmobs",
+            "mmoitems",
+            "superiorskyblock",
+            "field-survey",
+            "orienteering",
+            "construction",
+            "circuits",
+            "pack-audit",
+            "enchant-lab",
+            "combat-kit",
+            "player-coach");
 
     private static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,31}");
-    private static final int MAX_SKILLS = 80;
+    private static final int MAX_SKILLS = 128;
     private static final int MAX_BYTES = 16384;
 
     private static final Pattern FUNCTION_NAME = Pattern.compile("[a-z][a-z0-9_]*");

@@ -8,6 +8,15 @@
 
 Player-facing and server-owner changes, configuration updates and upgrade notes, with the latest changes first.
 
+## 3.6.0 · Plugin coverage and searchable tools
+
+- Added 19 optional integrations for 38 total. Seven cover maps, building and character state, six cover clients, HUDs and voice, and six cover gameplay plugins.
+- Added 71 tools for 166 total. This includes 32 integration tools, 22 player tools and 17 field and engineering tools. Built-in skills increased from 53 to 80, with a loaded skill limit of 128.
+- Added `panda tools [page] [query]`, `panda plugins` and `/pandaadmin integrations [player]`. Local BM25 retrieval ranks bilingual prompts. Successful reads can surface related declarations. Previous tool IDs are handled separately from prose.
+- Disabled or replaced plugin instances invalidate existing bindings. New `pandagpt.maps`, `pandagpt.clientinfo`, `pandagpt.mythicmobs` and `pandagpt.mmoitems` permissions default to OP.
+- Retains Java 25, Paper 26.3 and `config_version: 3`. Compiles against `26.3.build.278-stable`. Back up data, keep one plugin JAR, restart and check detection.
+- Both versions of the [tool reference](docs/wiki/en/Tool-Reference.md) are checked against exported declarations and examples in CI.
+
 ## 3.5.0 · Vision and measurements
 
 - Added `panda vision` and `panda scan`. Local scans show a private hover grid, local hazards and sampled visible entities in 12 languages.

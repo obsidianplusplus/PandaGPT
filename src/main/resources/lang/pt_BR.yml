@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda Dica]"
   reminder: "[Panda Lembrete]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Sessões, observações, capturas de visão e ações pendentes do Panda apagadas; locais salvos precisam ser apagados separadamente."
   reloaded: "Configuração do Panda recarregada."
   reload_failed: "Falha ao recarregar; a configuração anterior continua ativa: {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "Queda ou piso não detectado"
   blocked: "Bloqueado"
   water: "Água"
+
+toolbox:
+  title: "Buscar ferramentas"
+  ecosystem: "Plugins"
+  plugins: "{0} integrações disponíveis. Clique e envie para ver exemplos."
+  header: "{0} resultados · Página {1}/{2}. Clique para preencher a mensagem."
+  empty: "Nenhuma ferramenta disponível corresponde à busca."

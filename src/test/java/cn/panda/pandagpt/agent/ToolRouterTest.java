@@ -46,6 +46,31 @@ class ToolRouterTest {
     }
 
     @Test
+    void paraphrasesDiscoveryAndRelatedReadsRespectAuthorization() {
+        assertTrue(names(route("我现在还能装多少组石头啊")).contains("pickup_capacity"));
+        assertTrue(names(route("离世界边界多远")).contains("border_clearance"));
+        var plot = names(route("does my current plot belong to me"));
+        assertTrue(plot.contains("plotsquared_here"), plot.toString());
+        var allowed = Set.of("worldedit_selection", "locate_stack");
+        assertEquals(
+                "worldedit_selection",
+                ToolExamples.find("worldedit", allowed, skills).getFirst().name());
+        assertTrue(
+                ToolExamples.find("excellent_exchange_quote", allowed, skills).isEmpty());
+        assertTrue(ToolExamples.find("", Set.of(), skills).isEmpty());
+        tools.remove("merge_stacks");
+        var router = route("你好");
+        var base = names(router);
+        router.afterRead("locate_stack");
+        assertTrue(names(router).containsAll(Set.of("pickup_capacity", "supply_checklist")));
+        assertFalse(names(router).contains("merge_stacks"));
+        for (String tool :
+                List.of("via_client", "dimension_traits", "worldedit_selection", "compare_gear", "route_vector"))
+            router.afterRead(tool);
+        assertEquals(base.size() + 6, names(router).size());
+    }
+
+    @Test
     void initialToolsAreBoundedAndMatchDifferentPurposes() {
         var hello = names(route("你好"));
         var trip = names(route("迷路了，带我回家"));
@@ -102,7 +127,8 @@ class ToolRouterTest {
                 "goal_status update_plan");
         var names = names(router);
         assertTrue(
-                names.containsAll(Set.of("respond_to_pending_action", "list_reminders", "goal_status", "update_plan")));
+                names.containsAll(Set.of("respond_to_pending_action", "list_reminders", "goal_status", "update_plan")),
+                names.toString());
         tools.remove("respond_to_pending_action");
         tools.put("stay_silent", named("stay_silent"));
         assertTrue(names(route("ambient")).contains("stay_silent"));
@@ -218,6 +244,23 @@ class ToolRouterTest {
         assertTrue(names(router).contains("batch_budget"));
         assertFalse(names(router).contains("shopkeepers_trades"));
         assertTrue(names(route("我想捡回装备")).contains("last_death"));
+    }
+
+    @Test
+    void aSuccessfulLiveCheckCountsForItsOwnDomainAndRetainsBriefCandidates() {
+        var turn = new TurnEvidence();
+        var available = Set.of("locate_stack", "worldedit_materials", "playerpoints_budget", "economy_balance");
+        turn.record("worldedit_materials", ToolResult.ok("{\"estimate_available\":false}"), 1);
+        turn.record("locate_stack", ToolResult.error("read failed"), 1);
+        assertTrue(turn.missingRead("我的背包里有金锭吗", available));
+        turn.record("locate_stack", ToolResult.ok("slots=[2,4]"), 1);
+        assertFalse(turn.missingRead("我的背包里有金锭吗", available));
+        assertEquals("slots=[2,4]", turn.references().get("locate_stack"));
+        turn.record("economy_balance", ToolResult.ok("cash=300"), 1);
+        assertTrue(turn.missingRead("我现在有多少点券", available));
+        turn.record("playerpoints_budget", ToolResult.ok("current_balance=40"), 1);
+        assertFalse(turn.missingRead("我现在有多少点券", available));
+        assertFalse(turn.references().containsKey("playerpoints_budget"));
     }
 
     @Test

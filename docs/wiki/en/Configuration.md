@@ -10,7 +10,7 @@
 
 The configuration lives in `plugins/PandaGPT/config.yml` (currently `config_version: 3`). After editing, run `/pandaadmin reload`: the plugin **fully validates and builds the new modules first** and swaps them in only when everything succeeds; on any error the running service is kept and the reason is shown in chat and the console.
 
-> PandaGPT 3.5.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
+> PandaGPT 3.6.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
 
 ## Contents
 
@@ -164,7 +164,7 @@ See [Game Memory & Distillation](Game-Memory.md).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.integrations.disabled` | `[]` | Disabled integration ids; includes citizens/shopkeepers/quests/bentobox/itemsadder/oraxen/jobs/multiverse |
+| `panda.integrations.disabled` | `[]` | Use [integration IDs](Plugin-Integrations.md) such as `[bluemap, geyser]`. 38 supported |
 | `panda.integrations.placeholder_denylist` | `[ip, address, password, token, email, uuid]` | Placeholders containing these fragments are not resolved |
 | `panda.integrations.block_history_days` | 7 | Days of CoreProtect history |
 

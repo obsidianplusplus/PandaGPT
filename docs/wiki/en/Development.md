@@ -15,7 +15,7 @@ mvn --batch-mode --no-transfer-progress clean verify
 ```
 
 - Requires JDK 25 and Maven 3.9+;
-- Paper API is pinned to `26.3.build.175-stable`; change `paper.version` and re-verify when updating;
+- Paper API is pinned to `26.3.build.278-stable`; change `paper.version` and re-verify when updating;
 - Plugin APIs are `provided` (compile-only) and never shaded into the JAR; Gson is relocated to `cn.panda.pandagpt.shaded.gson`.
 
 ### Testing with real textures
@@ -98,6 +98,18 @@ These use scripted models and a mocked server to verify boundaries and schedulin
 ## Pull requests
 
 Issues and pull requests are welcome. Make sure `mvn clean verify` passes and describe how you tested on a real server.
+
+## Rebuild the reference and test routing
+
+Register each tool, assign it to one skill and add a row to `src/main/resources/tool-examples.tsv`. Its four tab-separated fields are ID, Chinese prompt, English prompt and search aliases. Also register any plugin adapter in `Integrations.SPECS` and update `softdepend` and permissions in `plugin.yml`.
+
+```sh
+mvn "-Dpandagpt.exportTools=true" clean verify
+python tools/tool_reference.py
+python tools/tool_reference.py --check
+```
+
+Tests export `target/tool-declarations.json`. The Python 3 standard library builds both references. CI compares the generated content and rejects missing entries, duplicate ownership or stale parameters and prompts. Routing tests check both prompts against the full tool set and initial budget. API fixtures cannot cover every plugin version, startup sequence or live model choice. Follow the [acceptance steps](Plugin-Integrations.md) on your server.
 
 <!-- nav:bottom -->
 ---

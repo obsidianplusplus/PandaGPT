@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda ヒント]"
   reminder: "[Panda リマインダー]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Panda のセッション・観察・ビジョン撮影・確認待ちの操作を消去しました。保存済みの地点は別途消去してください。"
   reloaded: "Panda の設定を再読み込みしました。"
   reload_failed: "再読み込みに失敗しました。以前の設定を引き続き使用します：{0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "段差または地面未検出"
   blocked: "障害物"
   water: "水"
+
+toolbox:
+  title: "機能検索"
+  ecosystem: "プラグイン"
+  plugins: "利用可能な連携は {0} 件です。クリックして送信すると例を表示します。"
+  header: "{0} 件 · {1}/{2} ページ。例をクリックするとチャットに入力されます。"
+  empty: "条件に合う機能がありません。"

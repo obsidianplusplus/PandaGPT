@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda सुझाव]"
   reminder: "[Panda अनुस्मारक]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Panda के सत्र, अवलोकन, दृष्टि कैप्चर और लंबित क्रियाएँ साफ़ कर दी गईं; सहेजे गए स्थान अलग से साफ़ करने होंगे।"
   reloaded: "Panda कॉन्फ़िगरेशन फिर से लोड हो गया।"
   reload_failed: "फिर से लोड करना विफल रहा; पिछला कॉन्फ़िगरेशन अभी भी सक्रिय है: {0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "ढलान या ज़मीन नहीं मिली"
   blocked: "रुकावट"
   water: "पानी"
+
+toolbox:
+  title: "टूल खोजें"
+  ecosystem: "प्लगइन"
+  plugins: "{0} इंटीग्रेशन उपलब्ध हैं। उदाहरण देखने के लिए क्लिक करके संदेश भेजें।"
+  header: "{0} नतीजे · पेज {1}/{2}। उदाहरण को चैट में भरने के लिए क्लिक करें।"
+  empty: "कोई मेल खाता टूल उपलब्ध नहीं है।"

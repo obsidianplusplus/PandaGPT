@@ -8,7 +8,7 @@ prefix:
   suggestion: "[Panda 建议]"
   reminder: "[Panda 提醒]"
 admin:
-  usage: "/pandaadmin <reload|status [player]|models|model <id>|clearchat>"
+  usage: "/pandaadmin <reload|status [player]|integrations [player]|models|model <id>|clearchat>"
   cleared: "Panda 会话、观察、视觉采样和待确认动作已清除；持久地点需单独清除。"
   reloaded: "Panda 配置已重载。"
   reload_failed: "重载失败，仍使用原配置：{0}"
@@ -261,3 +261,10 @@ sweep:
   drop: "落差或未探到地面"
   blocked: "有阻挡"
   water: "有水"
+
+toolbox:
+  title: "功能搜索"
+  ecosystem: "插件生态"
+  plugins: "当前可用的插件联动共 {0} 项，点击后发送以查看示例。"
+  header: "匹配 {0} 项 · 第 {1}/{2} 页，点击示例填入聊天框。"
+  empty: "没有匹配的可用功能。"

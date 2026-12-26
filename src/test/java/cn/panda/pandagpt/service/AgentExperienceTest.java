@@ -120,7 +120,10 @@ class AgentExperienceTest {
                 .register(MemoryTools.create(plugin))
                 .register(InspectTools.create(plugin))
                 .register(ExpeditionTools.create(plugin))
-                .register(PlanningTools.create(plugin));
+                .register(PlanningTools.create(plugin))
+                .register(FieldTools.create(plugin))
+                .register(EngineeringTools.create())
+                .register(PlayerWorkbenchTools.create(plugin));
         service = new AssistantService(
                 plugin,
                 settings,
@@ -441,6 +444,16 @@ class AgentExperienceTest {
     }
 
     @Test
+    void workbenchReadAnswersAnInventoryQuestionWithoutAnExtraRetry() throws Exception {
+        when(p.getInventory().getStorageContents()).thenReturn(new org.bukkit.inventory.ItemStack[36]);
+        start(r -> requests.size() == 1 ? call("merge_stacks", "{}") : new AiResponse("没有可合并的堆叠"), false);
+        ask("我的背包里哪些堆叠可以合并？");
+        assertTrue(declarations(requests.getFirst()).contains("merge_stacks"));
+        assertTrue(said().contains("没有可合并"), said());
+        assertEquals(2, requests.size());
+    }
+
+    @Test
     void readingSkillAddsOnlyAuthorizedTools() throws Exception {
         start(
                 r -> r.messages().size() == 1 ? call("load_skill", "{\"name\":\"building\"}") : new AiResponse("好"),
@@ -664,6 +677,39 @@ class AgentExperienceTest {
         assertTrue(seen.getLast().messages().stream().noneMatch(m -> m.image() != null));
         assertTrue(seen.getLast().tools().stream()
                 .anyMatch(d -> d.get("name").getAsString().equals("compare_scene")));
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
+    void integrationReportDistinguishesGlobalDetectionAndPermission() throws Exception {
+        start(r -> new AiResponse("unexpected"), false);
+        var pm = mock(org.bukkit.plugin.PluginManager.class);
+        when(server.getPluginManager()).thenReturn(pm);
+        when(pm.isPluginEnabled("WorldEdit")).thenReturn(true);
+        when(plugin.integrations())
+                .thenReturn(new cn.panda.pandagpt.integration.Integrations.Detected(List.of(), List.of("bluemap")));
+        var report = service.integrationStatus(null);
+        assertTrue(report.contains("WorldEdit [worldedit] reload required"), report);
+        assertTrue(report.contains("BlueMap [bluemap] API mismatch"), report);
+        assertTrue(report.contains("Absent: economy"), report);
+        when(p.hasPermission("pandagpt.use")).thenReturn(false);
+        assertEquals("Blocked: pandagpt.use", service.integrationStatus(p));
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
+    void toolboxUsesLocalSearchAndShowsOnlyAccessibleTools() throws Exception {
+        start(r -> new AiResponse("unexpected"), false);
+        ask("功能 圆环");
+        assertTrue(said().contains("半径 12"), said());
+        ask("tools 2");
+        assertTrue(said().contains("第 2/"), said());
+        ask("插件");
+        assertFalse(said().contains("BlueMap"), said());
+        ask("功能 TAB");
+        assertTrue(said().contains("没有匹配"), said());
+        ask("功能 bluemap");
+        assertTrue(said().contains("没有匹配"), said());
         assertTrue(requests.isEmpty());
     }
 
