@@ -57,8 +57,17 @@ public final class QuietPolicy {
     private final ArrayDeque<Long> routine = new ArrayDeque<>();
     private Candidate pending;
     private long lastRoutine = Long.MIN_VALUE;
+    private long retryAt;
+    private Candidate current;
+    private final Runnable ready;
+    private long expired, evaluated, deferred, silentCount, sent;
 
     public QuietPolicy(int maxRoutine, long spacing) {
+        this(maxRoutine, spacing, () -> {});
+    }
+
+    QuietPolicy(int maxRoutine, long spacing, Runnable ready) {
+        this.ready = ready;
         this.maxRoutine = maxRoutine;
         this.spacing = spacing;
     }
@@ -70,7 +79,9 @@ public final class QuietPolicy {
             return;
         }
         if (pending == null || pending.expiresAt <= now || candidate.importance >= pending.importance) {
+            if (pending != null && pending.expiresAt <= now) expired++;
             pending = candidate;
+            ready.run();
         }
     }
 
@@ -82,36 +93,97 @@ public final class QuietPolicy {
      * @param valid 发送前对当前游戏状态的复核
      */
     public Candidate poll(long now, boolean quiet, boolean occupied, Predicate<Candidate> valid) {
+        var candidate = reserve(now, quiet, occupied, valid);
+        if (candidate != null) {
+            accepted(candidate, now);
+            markDelivered(candidate, now);
+        }
+        return candidate;
+    }
+    /** Reserve without charging a model call or recording a delivery. */
+    public Candidate reserve(long now, boolean quiet, boolean occupied, Predicate<Candidate> valid) {
         while (!routine.isEmpty() && now - routine.getFirst() >= HALF_HOUR) {
             routine.removeFirst();
         }
         if (pending == null) {
             return null;
         }
-        if (quiet || pending.expiresAt <= now || !valid.test(pending)) {
+        if (quiet || pending.expiresAt <= now) {
+            if (pending.expiresAt <= now) expired++;
             pending = null;
             return null;
         }
+        if (current != null && current.expiresAt <= now) current = null;
         boolean throttled = occupied
+                || now < retryAt
+                || current != null
                 || routine.size() >= maxRoutine
                 || (lastRoutine != Long.MIN_VALUE && now - lastRoutine < spacing);
         if (!pending.urgent && throttled) {
             return null;
         }
+        if (!valid.test(pending)) {
+            pending = null;
+            return null;
+        }
         Candidate result = pending;
         pending = null;
+        if (!result.urgent) current = result;
+        return result;
+    }
+
+    /** Bound model cost independently of notification frequency. */
+    public void accepted(Candidate result, long now) {
+        if (!result.urgent) {
+            routine.add(now);
+            evaluated++;
+        }
+    }
+
+    public void markDelivered(Candidate result, long now) {
+        if (current == result) current = null;
+        if (pending != null && pending.key.equals(result.key)) pending = null;
+        sent++;
         delivered.put(result.key, now);
         while (delivered.size() > MAX_REMEMBERED) {
             delivered.remove(delivered.keySet().iterator().next());
         }
         if (!result.urgent) {
-            routine.add(now);
             lastRoutine = now;
         }
-        return result;
+    }
+
+    public void release(Candidate candidate, long now, boolean silent) {
+        if (current != candidate) return;
+        current = null;
+        if (silent) silentCount++;
+        else deferred++;
+        retryAt = now + (silent ? spacing : 3000);
+        if (!silent && candidate.expiresAt > retryAt) offer(candidate, now);
+    }
+
+    long expired() {
+        return expired;
+    }
+
+    long evaluated() {
+        return evaluated;
+    }
+
+    long deferred() {
+        return deferred;
+    }
+
+    long silentCount() {
+        return silentCount;
+    }
+
+    long sent() {
+        return sent;
     }
 
     public void clear() {
+        current = null;
         pending = null;
     }
 

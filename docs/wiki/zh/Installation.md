@@ -21,7 +21,7 @@
 
 ### 1️⃣ 放入插件
 
-从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.2.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
+从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.3.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
 
 首次启动会生成：
 
@@ -44,7 +44,7 @@ plugins/PandaGPT/
 ```yaml
 panda:
   model_selection:
-    provider: 'deepseek'        # 15 家任选其一
+    provider: 'deepseek'        # 14 个预设或自定义接口
     deepseek:
       api_key: 'sk-...'
       model: 'deepseek-chat'
@@ -104,9 +104,13 @@ panda:
 
 旧的 Gemini 地址中的 `?key=%s` 会被自动移除，密钥改为放在请求头中发送。
 
+### 从 3.2.0 升级
+
+停服后备份数据目录与原 JAR，只保留一个启用的 PandaGPT JAR。`config_version` 仍为 3。旧冷却值不会重置，可按需要将 `panda.cooldown` 改为 `1000`。启动时会识别内容匹配旧默认版本的 `prompts/` 和 `skills/` 文件，运行时使用新版内置内容，磁盘原件保持不变。`/pandaadmin status` 的 `bundled_updates` 是这类文件数量，`custom_templates` 列出与内置版本不同的覆盖文件。改过的文件照常生效，建议核对自定义提示中关于命令、权限和结果的描述。
+
 ### 智能体运行时的升级行为
 
-升级启动时会补齐新的 `panda.agent.runtime` 默认配置，并在缺少时复制 `prompts/runtime.md`；已有自定义系统提示、主动提示和技能文件不会被覆盖。运行时模板会追加到对话与主动回合；已有自定义核心 `panda` 技能即使未列出三个新工具，也可在运行时启用时使用它们。
+升级启动时会补齐新的 `panda.agent.runtime` 默认配置，并在缺少时复制 `prompts/runtime.md`；已有自定义系统提示、主动提示和技能文件不会被覆盖。运行时模板会追加到对话与主动回合；已有自定义核心 `panda` 技能即使未列出四个运行时工具，也可在运行时启用时使用它们。
 
 默认允许 AI 为玩家的多步请求安排最多 3 个自动复查回合，每个回合可能调用模型多次。若先保留计划而不启用自动复查，设 `panda.agent.runtime.max_follow_ups: 0`；若关闭整个运行时，设 `panda.agent.runtime.enabled: false`。普通 AI 主动功能关闭或模型不可用时保持安静，旧版的内置文案回退已移除；紧急局部风险仍走即时动作栏。
 
@@ -120,7 +124,7 @@ panda:
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物位于 `target/PandaGPT-3.2.0.jar`。更多细节见 [开发指南](Development.md)。
+产物位于 `target/PandaGPT-3.3.0.jar`。更多细节见 [开发指南](Development.md)。
 
 <!-- nav:bottom -->
 ---

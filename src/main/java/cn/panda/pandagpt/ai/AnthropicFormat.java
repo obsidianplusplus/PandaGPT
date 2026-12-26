@@ -58,6 +58,7 @@ final class AnthropicFormat implements WireFormat {
                     result.addProperty("type", "tool_result");
                     result.addProperty("tool_use_id", m.answers().id());
                     result.addProperty("content", m.content().isEmpty() ? "{}" : m.content());
+                    if (m.content().startsWith("ERROR:")) result.addProperty("is_error", true);
                     content.add(result);
                 }
                 case "assistant" -> {

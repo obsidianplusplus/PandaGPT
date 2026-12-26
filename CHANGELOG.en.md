@@ -8,6 +8,15 @@
 
 Player-facing and server-owner changes, configuration updates and upgrade notes, with the latest changes first.
 
+## 3.3.0 · Conversation and tool use
+
+- Accept CJK text next to the trigger, punctuation, aliases, opt-in 60-second chat, an explicit stop and one queued follow-up. New installs use a 1000 ms cooldown. Existing values remain in effect. A legacy `max_steps: 1` now allows two steps.
+- Select initial declarations per player. Expand available tools through `find_tools` and `load_skill`. Adding `inspect_target` and `stop_plan` brings the registry to 81 tools plus two discovery functions.
+- Check common unsupported claims and live queries when budget permits. Preserve write receipts across provider failures. Retry reminders without resetting the deadline. Keep command proposals through clarifications and recheck their identity and permissions at dispatch.
+- Distinguish standing locations from verified crosshair or scene targets. Add common Chinese item names, paged recipe checks and explicit partial results. Zero entity or recipe limits hide their respective queries.
+- Bind player evidence on the server, improve paraphrase recall and preserve recent candidates briefly. Keep future checks through small talk. Queue signals separately and distinguish evaluation, silence and delivery.
+- Replay DeepSeek tool protocol fields and flag Anthropic tool errors. Report template differences and player tool eligibility in admin status. Use new bundled templates for unchanged 3.2.0 copies while preserving overrides.
+
 ## Unreleased · 2026-10-15
 
 - Added a session agent runtime: model-maintained plans and activity interpretations, with bounded rechecks by time or changed state. Added `runtime_status`, `update_plan` and `schedule_follow_up`; total tools: 79.

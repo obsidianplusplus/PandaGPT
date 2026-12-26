@@ -27,15 +27,10 @@ public final class GoalProgress {
 
     /** 把玩家输入的中英文名称规范化为目标 ID。 */
     public static String normalize(String name) {
+        if (name == null || name.length() > 128) return "";
         return switch (name.strip().toLowerCase(Locale.ROOT)) {
-            case "采矿", "挖矿", "mining", "mine" -> MINE;
-            case "铁镐" -> "IRON_PICKAXE";
-            case "石镐" -> "STONE_PICKAXE";
-            case "木镐" -> "WOODEN_PICKAXE";
-            case "火把" -> "TORCH";
-            case "工作台" -> "CRAFTING_TABLE";
-            case "熔炉" -> "FURNACE";
-            default -> name.strip().replaceFirst("(?i)^minecraft:", "").toUpperCase(Locale.ROOT);
+            case "采矿", "挖矿", "採礦", "挖礦", "mining", "mine" -> MINE;
+            default -> ItemNames.normalize(name);
         };
     }
 
@@ -98,20 +93,28 @@ public final class GoalProgress {
         }
         RecipeKnowledge.Entry best = null;
         boolean ready = false;
+        boolean incomplete = false;
         for (var entry : entries) {
-            if (!permit.getAsBoolean() || !entry.result().getType().name().equals(target)) {
+            if (!permit.getAsBoolean()) {
+                incomplete = true;
+                break;
+            }
+            if (!entry.result().getType().name().equals(target)) {
                 continue;
             }
             int batches =
                     (int) Math.ceil((quantity - owned) / (double) entry.result().getAmount());
             if (batches > 16) {
+                incomplete = true;
                 continue;
             }
             List<RecipeChoice> required = new ArrayList<>();
             for (int n = 0; n < batches; n++) {
                 required.addAll(entry.ingredients());
             }
-            if (RecipeKnowledge.matches(required, stock, permit)) {
+            var match = RecipeKnowledge.match(required, stock, permit);
+            if (match == RecipeKnowledge.Match.UNKNOWN) incomplete = true;
+            if (match == RecipeKnowledge.Match.READY) {
                 best = entry;
                 ready = true;
                 break;
@@ -121,7 +124,9 @@ public final class GoalProgress {
             }
         }
         Msg detail;
-        if (best == null) {
+        if (!ready && incomplete) {
+            detail = Msg.of("goal.incomplete");
+        } else if (best == null) {
             detail = Msg.of("goal.no_recipe");
         } else if (ready) {
             detail = Msg.of("goal.ingredients_ready");
@@ -155,7 +160,13 @@ public final class GoalProgress {
     }
 
     public static boolean valid(String goal) {
-        return goal.equals(MINE) || Material.matchMaterial(goal) != null;
+        if (MINE.equals(goal)) return true;
+        if (goal == null || goal.isBlank() || goal.startsWith("LEGACY_")) return false;
+        Material material = Material.getMaterial(goal);
+        // Paper 的 isItem() 需要已启动的物品注册表，离线校验只做名称检查。
+        return material != null
+                && material != Material.AIR
+                && (org.bukkit.Bukkit.getServer() == null || material.isItem());
     }
 
     private GoalProgress() {}

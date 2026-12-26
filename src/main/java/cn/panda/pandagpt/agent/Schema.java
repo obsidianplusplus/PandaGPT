@@ -103,5 +103,27 @@ public final class Schema {
         return e.getAsJsonPrimitive().isBoolean() ? e.getAsBoolean() : "true".equalsIgnoreCase(e.getAsString());
     }
 
+    /** Check supplied enum values, including nested parts and plan steps, before applying defaults. */
+    static String invalidChoice(JsonObject schema, JsonElement value) {
+        if (schema == null || value == null) return null;
+        if (schema.has("enum") && !schema.getAsJsonArray("enum").contains(value))
+            return "Choose one of " + schema.get("enum");
+        if (value.isJsonArray() && schema.has("items")) {
+            var item = schema.getAsJsonObject("items");
+            for (var v : value.getAsJsonArray()) {
+                String error = invalidChoice(item, v);
+                if (error != null) return error;
+            }
+        } else if (value.isJsonObject() && schema.has("properties")) {
+            var fields = schema.getAsJsonObject("properties");
+            for (String key : fields.keySet()) {
+                String error = invalidChoice(
+                        fields.getAsJsonObject(key), value.getAsJsonObject().get(key));
+                if (error != null) return key + " — " + error;
+            }
+        }
+        return null;
+    }
+
     private Schema() {}
 }

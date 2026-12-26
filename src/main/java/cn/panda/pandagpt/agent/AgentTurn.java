@@ -29,6 +29,20 @@ public final class AgentTurn {
     private boolean forgetConversation;
     private boolean silent;
     private boolean pendingAnswered;
+    private String pendingCode;
+    private final TurnEvidence evidence = new TurnEvidence();
+
+    public TurnEvidence evidence() {
+        return evidence;
+    }
+
+    public String pendingCode() {
+        return pendingCode;
+    }
+
+    public void bindPending(String code) {
+        pendingCode = code;
+    }
 
     public AgentTurn(UUID player, Kind kind) {
         this(player, kind, "");

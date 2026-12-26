@@ -20,16 +20,15 @@ public final class WorldTools {
                 AgentTool.readOnlyOf(
                         "nearby_entities",
                         "Living entities near the player, monsters first then by distance.",
-                        object(integer("radius", "Search radius in blocks, 4 to the configured maximum", false)),
-                        p -> plugin.settings().environmentEnabled(),
+                        object(integer("radius", "Search radius in blocks, 1 to the configured maximum", false)),
+                        p -> plugin.settings().environmentEnabled()
+                                && plugin.settings().maxEntities() > 0,
                         ToolSupport.activity("nearby"),
                         (context, args) -> {
                             int max = plugin.settings().radius();
-                            int radius = Math.clamp(Schema.number(args, "radius", max), 4, max);
+                            int radius = Math.clamp(Schema.number(args, "radius", max), 1, max);
                             return ToolResult.ok(PlayerContext.nearby(
-                                    context.player(),
-                                    radius,
-                                    Math.max(1, plugin.settings().maxEntities())));
+                                    context.player(), radius, plugin.settings().maxEntities()));
                         }),
                 AgentTool.readOnlyOf(
                         "world_conditions",

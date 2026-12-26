@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.advancement.Advancement;
@@ -80,31 +81,19 @@ public final class JournalTools {
                         (context, args) -> ToolResult.ok(advancements(context.player(), Schema.text(args, "filter")))),
                 AgentTool.async(
                         "add_note",
-                        "Save a personal note for the player: a to-do, a fact about them (preferences, play style) or "
-                                + "a general note. Notes persist and appear in your context in later conversations. "
-                                + "Only on request or clear lasting preference. Text must be the COMPLETE current player message, verbatim (max 200 chars); for longer messages use remember_game_memory.",
-                        object(
-                                string(
-                                        "text",
-                                        "Complete current player message, verbatim, at most 200 characters",
-                                        true),
-                                choice("kind", "Note kind", false, "todo", "fact", "note")),
+                        "Save an explicit note or to-do. The server records the complete current player message (max 200 chars). "
+                                + "Do not echo text. For lasting preferences or longer records, prefer remember_game_memory when available. Do not write both.",
+                        object(choice("kind", "Note kind", false, "todo", "fact", "note")),
                         p -> plugin.memory() != null,
                         ToolSupport.activity("memory"),
                         (context, args) -> {
                             String kind = Schema.text(args, "kind").toLowerCase(Locale.ROOT);
-                            if (!List.of("todo", "fact", "note").contains(kind)) {
-                                kind = "note";
-                            }
-                            String text = args.has("text") && args.get("text").isJsonPrimitive()
-                                    ? args.get("text").getAsString()
-                                    : "";
-                            if (context.turn().kind() != cn.panda.pandagpt.agent.AgentTurn.Kind.CONVERSATION
-                                    || text.isBlank()
-                                    || !text.equals(context.turn().playerEvidence()))
-                                return java.util.concurrent.CompletableFuture.completedFuture(
-                                        ToolResult.error(
-                                                "Notes must preserve the complete current player message; no substring or assistant interpretation."));
+                            if (kind.isEmpty()) kind = "note";
+                            if (!List.of("todo", "fact", "note").contains(kind))
+                                return CompletableFuture.completedFuture(ToolResult.error("Invalid note kind."));
+                            String text = context.turn().playerEvidence();
+                            String problem = MemoryTools.writeProblem(context, args);
+                            if (!problem.isEmpty()) return CompletableFuture.completedFuture(ToolResult.error(problem));
                             return plugin.memory()
                                     .persistNote(
                                             context.player().getUniqueId(),
@@ -117,8 +106,8 @@ public final class JournalTools {
                                                                     .clock()
                                                                     .millis()))
                                     .handle(
-                                            (saved, error) -> error == null
-                                                    ? ToolResult.ok("Note persisted.")
+                                            (saved, error) -> error == null && Boolean.TRUE.equals(saved)
+                                                    ? ToolResult.committed("Note persisted.", "")
                                                     : ToolResult.error(
                                                             "Note could not be persisted; for messages over 200 chars use remember_game_memory."));
                         }),

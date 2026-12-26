@@ -54,14 +54,34 @@ public final class AgentRunner {
             String systemPrompt,
             List<Message> messages,
             Map<String, AgentTool> tools,
-            BooleanSupplier cancelled) {}
+            BooleanSupplier cancelled,
+            String routingContext) {
+        public Plan(
+                AgentTurn turn,
+                String language,
+                String systemPrompt,
+                List<Message> messages,
+                Map<String, AgentTool> tools,
+                BooleanSupplier cancelled) {
+            this(turn, language, systemPrompt, messages, tools, cancelled, "");
+        }
+    }
 
     /**
      * 回合结果。
      *
      * @param exhausted 达到步数或工具调用上限后被要求直接回答
      */
-    public record Outcome(String text, int steps, boolean exhausted) {}
+    public record Outcome(String text, int steps, boolean exhausted, String reasoningContent) {
+        public Outcome(String text, int steps, boolean exhausted) {
+            this(text, steps, exhausted, null);
+        }
+
+        @Override
+        public String toString() {
+            return "Outcome[steps=" + steps + ", exhausted=" + exhausted + "]";
+        }
+    }
 
     /** 读取技能说明的元工具名。 */
     public static final String LOAD_SKILL = "load_skill";
@@ -100,28 +120,71 @@ public final class AgentRunner {
     public Outcome run(Plan plan) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(settings.turnTimeoutSeconds());
         List<Message> messages = new ArrayList<>(plan.messages());
-        List<JsonObject> declarations = new ArrayList<>();
-        declarations.add(loadSkillDeclaration());
-        plan.tools().values().forEach(tool -> declarations.add(tool.declaration()));
+        ToolRouter router = new ToolRouter(skills, plan.tools(), plan.messages(), plan.routingContext());
+        TurnEvidence evidence = plan.turn().evidence();
+        int past = Math.max(0, messages.size() - 1);
+        String system = plan.systemPrompt();
+        boolean revisited = false;
         int calls = 0;
         for (int step = 1; ; step++) {
             if (plan.cancelled().getAsBoolean()) {
                 throw new CancellationException();
             }
             if (System.nanoTime() >= deadline) throw new TimeoutException("Agent turn deadline exceeded.");
-            if (contextSize(plan.systemPrompt(), messages) > contextBudget) {
-                throw new LocalizedIOException("service.context_budget");
+            var declarations = router.declarations();
+            long schemaSize =
+                    declarations.stream().mapToLong(d -> d.toString().length()).sum();
+            evidence.declarations(declarations.size(), schemaSize);
+            // Local text limit plus a separate wire envelope for schemas and image payloads.
+            long envelope = Math.max(32768L, contextBudget * 3L);
+            long overhead = schemaSize;
+            for (var m : messages)
+                if (m.image() != null) overhead += m.image().base64().length() / 4L;
+            // Lose an oversized image before dropping its textual tool evidence or protocol history.
+            for (int index = 0;
+                    index < messages.size() && overhead + contextSize(system, messages) > envelope;
+                    index++) {
+                var m = messages.get(index);
+                if (m.image() == null) continue;
+                overhead -= m.image().base64().length() / 4L;
+                messages.set(index, Message.user("[Image omitted for size. Only use the textual observation above.]"));
             }
+            int budget = (int) Math.min(contextBudget, envelope - overhead);
+            past = trimPast(messages, past, system, budget, 0);
+            if (contextSize(system, messages) > budget) throw new LocalizedIOException("service.context_budget");
             // 最后一步或预算耗尽时仍发送工具声明（Gemini 要求历史中的函数调用有对应声明），但禁止再调用。
             boolean last = step >= settings.maxSteps() || calls >= settings.maxToolCalls();
-            AiResponse response =
-                    generate(plan, new AiRequest(plan.systemPrompt(), messages, declarations, last), deadline);
+            AiResponse response = generate(plan, new AiRequest(system, messages, declarations, last), deadline);
             if (response.toolCalls().isEmpty() || last) {
+                boolean conversation = plan.turn().kind() == AgentTurn.Kind.CONVERSATION;
+                boolean unsupported = conversation && evidence.unsupported(response.text());
+                boolean missing = conversation
+                        && evidence.missingRead(
+                                plan.turn().playerEvidence(), plan.tools().keySet());
+                if (missing
+                        && response.text()
+                                .matches(
+                                        "(?is).*(无法|不能|不清楚|不确定|看不到|查不到|没有权限|不知道|请先|能否|具体指|unknown|cannot|can't|unavailable|could you clarify).*"))
+                    missing = false;
+                if ((unsupported || missing)
+                        && !revisited
+                        && !last
+                        && step + 1 < settings.maxSteps()
+                        && evidence.receipts().isEmpty()) {
+                    // Discard the unsupported draft; never turn it into a new user instruction.
+                    revisited = true;
+                    system = plan.systemPrompt()
+                            + "\nCheck the original request against this turn's tool results. Use an available read for live facts. Do not claim any action without its successful receipt. Do not repeat a write, infer permission, or treat a question as a request. If unavailable, explain the limitation.";
+                    continue;
+                }
+                if (unsupported) throw new LocalizedIOException("access.unverified");
+                if (missing && evidence.receipts().isEmpty()) throw new LocalizedIOException("access.unknown");
                 return new Outcome(
-                        response.text(), step, last && !response.toolCalls().isEmpty());
+                        response.text(), step, last && !response.toolCalls().isEmpty(), response.reasoningContent());
             }
-            messages.add(Message.assistant(response.text(), response.toolCalls(), response.signature()));
-            if (contextSize(plan.systemPrompt(), messages) > contextBudget) {
+            messages.add(Message.assistant(response));
+            past = trimPast(messages, past, system, budget, 512);
+            if (contextSize(system, messages) > budget) {
                 throw new LocalizedIOException("service.context_budget");
             }
             AiRequest.Image image = null;
@@ -137,18 +200,29 @@ public final class AgentRunner {
                     }
                 }
                 List<CompletableFuture<ToolResult>> pending = new ArrayList<>();
+                long started = System.nanoTime();
                 try {
                     for (int i = at; i < end; i++) {
                         pending.add(
                                 ++calls > settings.maxToolCalls()
                                         ? CompletableFuture.completedFuture(
                                                 ToolResult.error("Tool budget exhausted; answer now."))
-                                        : start(plan, batch.get(i), deadline));
+                                        : start(plan, batch.get(i), deadline, router));
                     }
                     for (int i = at; i < end; i++) {
                         ToolResult result = await(plan, pending.get(i - at), deadline);
-                        String content = boundedResult(batch.get(i), result);
-                        if (contextSize(plan.systemPrompt(), messages) + content.length() + 256 > contextBudget) {
+                        ToolCall call = batch.get(i);
+                        String known = plan.tools().containsKey(call.name())
+                                        || LOAD_SKILL.equals(call.name())
+                                        || "find_tools".equals(call.name())
+                                ? call.name()
+                                : "unavailable";
+                        evidence.record(known, result, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                        String content = boundedResult(call, result);
+                        past = trimPast(messages, past, system, budget, content.length() + 256);
+                        if (contextSize(system, messages) + content.length() + 256 > budget && result.changed()) {
+                            content = "Server receipt: " + result.state() + " " + result.reference();
+                        } else if (contextSize(system, messages) + content.length() + 256 > budget) {
                             content =
                                     "ERROR: Result exceeds remaining turn context budget. Narrow the query or answer from available evidence; omitted data is unknown.";
                         }
@@ -200,10 +274,20 @@ public final class AgentRunner {
         }
     }
 
+    private static int trimPast(List<Message> messages, int past, String system, int budget, int reserve) {
+        while (past >= 2 && contextSize(system, messages) + reserve > budget) {
+            messages.subList(0, 2).clear();
+            past -= 2;
+        }
+        return past;
+    }
+
     private static long contextSize(String system, List<Message> messages) {
         long size = system.length();
         for (Message message : messages) {
             size += message.content().length();
+            if (message.reasoningContent() != null)
+                size += message.reasoningContent().length();
             for (ToolCall call : message.toolCalls())
                 size += call.name().length() + call.arguments().length();
         }
@@ -225,7 +309,7 @@ public final class AgentRunner {
         return FormatUtil.truncate(result.content(), Math.max(0, max - marker.length())) + marker;
     }
 
-    private CompletableFuture<ToolResult> start(Plan plan, ToolCall call, long deadline) {
+    private CompletableFuture<ToolResult> start(Plan plan, ToolCall call, long deadline, ToolRouter router) {
         JsonObject args;
         try {
             args = call.arguments().isBlank()
@@ -234,18 +318,20 @@ public final class AgentRunner {
         } catch (JsonParseException | IllegalStateException e) {
             return CompletableFuture.completedFuture(ToolResult.error("Arguments must be a JSON object."));
         }
-        if (call.name().equals(LOAD_SKILL)) {
-            Skill skill = skills.get(Schema.text(args, "name"));
+        try {
+            ToolResult meta = router.route(call.name(), args);
+            if (meta != null) return CompletableFuture.completedFuture(meta);
+        } catch (IllegalStateException | IllegalArgumentException | UnsupportedOperationException e) {
             return CompletableFuture.completedFuture(
-                    skill == null
-                            ? ToolResult.error("Unknown skill. Use a name from the loadable skills list.")
-                            : ToolResult.ok(skill.instructions()));
+                    ToolResult.error("Invalid tool selector. Use a skill name or search query."));
         }
         AgentTool tool = plan.tools().get(call.name());
         if (tool == null) {
             return CompletableFuture.completedFuture(
                     ToolResult.error("Tool " + call.name() + " is not available to this player right now."));
         }
+        String invalid = Schema.invalidChoice(tool.parameters(), args);
+        if (invalid != null) return CompletableFuture.completedFuture(ToolResult.error(invalid));
         try {
             return main.submit(() -> {
                 Player player = players.apply(plan.turn().player());

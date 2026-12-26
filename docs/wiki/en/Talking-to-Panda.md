@@ -8,15 +8,20 @@
 
 # 💬 Talking to Panda
 
-> **Players have no commands at all.** Start a chat message with `panda` (or `@panda`) and talk as you would to a friend.
+> Start with `panda` or `@panda` in chat. These examples use the default name. Available features depend on your server settings and permissions.
 
 ## Trigger rules
 
-- Only the **start** of a message is matched, followed by a space, comma or colon: `panda hi`, `@panda, take a look`, `Panda: where am I`.
-- "panda" in the middle of a message never triggers. Change the word with `panda.trigger_word`.
-- The triggering message is hidden by default (`cancel_chat_message: true`), so other players don't see the question.
-- Each player has at most one turn in flight and a cooldown (5 seconds by default).
-- Chat events already cancelled by other plugins (mutes, for example) are respected.
+- The name matches only at the beginning, case-insensitively. Try `panda hi`, `@Panda! look here` or `Panda: where am I?`. Chinese, Japanese and Korean text can follow directly, as in `panda帮我回家`. Neither `pandastore` nor a mid-sentence mention triggers Panda.
+- Admins can change `panda.trigger_word` or add names with `panda.trigger_aliases: [熊猫, 小潘]`. Aliases default to an empty list.
+- Questions are hidden by default (`cancel_chat_message: true`). Chat events already cancelled by another plugin are ignored.
+- Each player has one turn in progress at a time. New configurations default to a one-second cooldown. During a turn or cooldown you can queue one different follow-up for later processing.
+
+### Chat mode
+
+Send `panda chat mode` or `panda 连续对话` and wait for confirmation. **For 60 seconds, all regular chat goes privately to Panda**, even on servers with public questions. Try “What about the second one?” or “Take me there.” Recent candidates help resolve references. Live facts such as positions and items still need verification.
+
+Send `exit chat` or `退出对话` to leave early. After expiry, disconnect or plugin reload, ordinary chat resumes. Use the prefix again for questions and command confirmations. Public chat such as “do it” cannot confirm a command. For memory deletion, use the exact `panda 确认遗忘 <UUID>` shown in the preview. The complete confirmation code is hidden even when sent on its own.
 
 While a turn runs, the action bar shows what Panda is doing, e.g. `👀 Looking…`, `🏗 Building a preview…`, `💰 Checking your balance…`.
 
@@ -26,8 +31,8 @@ While a turn runs, the action bar shows what Panda is doing, e.g. `👀 Looking�
 
 | You say | Panda |
 |---|---|
-| `panda remember this as home` | Saves your position as "home" |
-| `panda remember this chest` | Looks first to confirm which chest you mean, then saves its exact block |
+| `panda remember my current location as home` | Saves the position where you are standing as "home" |
+| `panda remember this chest` | Verifies the chest before saving its exact block. If the observation fails, your standing position stays unsaved |
 | `panda where's my home?` | Distance, height difference and which way to turn |
 | `panda take me home` | Starts particle guidance with an action-bar arrow; ends on arrival |
 | `panda what places do you remember?` | Lists places in the current world |
@@ -37,8 +42,8 @@ While a turn runs, the action bar shows what Panda is doing, e.g. `👀 Looking�
 
 | You say | Panda |
 |---|---|
-| `panda what's in front of me?` | Reconstructs your view and identifies blocks and objects |
-| `panda how do I use that furnace on the left?` | Locks onto the furnace by object ID, outlines it with private particles and explains |
+| `panda what am I pointing at?` | Checks your crosshair with a single ray. Requires vision access |
+| `panda how do I use that furnace on the left?` | Inspects the scene and verifies the furnace before explaining. Particle outlines require debug permission |
 | `panda is it safe around here?` | Checks mobs, time and light against your health and gear |
 | `panda what was here a moment ago?` | Recalls the latest background observation |
 
@@ -46,8 +51,8 @@ While a turn runs, the action bar shows what Panda is doing, e.g. `👀 Looking�
 
 | You say | Panda |
 |---|---|
-| `panda I want an iron pickaxe` | Sets a goal with a progress bar, checks this server's real recipes and tells you what's missing |
-| `panda what can I craft right now?` | Lists what your inventory can make immediately |
+| `panda track my progress toward crafting an iron pickaxe` | Sets a goal and checks server recipes against your inventory |
+| `panda what can I craft right now?` | Suggests options from checked recipes and inventory materials |
 | `panda I'm going mining` | Checks torches, pickaxes and food, and reminds you when you leave home |
 
 ### 🏗️ Creative and everyday
@@ -73,7 +78,7 @@ While a turn runs, the action bar shows what Panda is doing, e.g. `👀 Looking�
 | `panda whose land is this?` | Queries WorldGuard / GriefPrevention / Towny / Lands |
 | `panda what do I need for the next rank?` | Reads LuckPerms promotion tracks |
 | `panda who broke my chest?` | Queries CoreProtect block history (permission required) |
-| `panda take me to spawn` | Proposes `/spawn` with confirm buttons; click or reply "do it" |
+| `panda teleport me to spawn` | Can propose `/spawn` if enabled, allowed and permitted. Review the command, then click the button or send `panda do it` |
 
 ### 🤫 Managing the conversation
 
@@ -94,7 +99,7 @@ While a turn runs, the action bar shows what Panda is doing, e.g. `👀 Looking�
 
 Try `panda help me prepare for the Nether; check equipment and supplies and follow up if useful`. The model can keep a plan and choose bounded checks later or after changed observations. It still decides whether new evidence warrants a message. Simple questions need no ongoing plan. Follow-up turns use the model; working plans do not survive restart.
 
-Ask a new question when priorities change; the older background turn and pending check are canceled. Say "don't disturb me" to stop proactive interruptions. "Remind me in ten minutes" still uses the reminder feature. See [Agent Runtime](Agent-Runtime.md).
+A new question takes priority over a running background turn. Ordinary follow-up questions leave scheduled checks in place. Try `panda stop checking in` to cancel the next check or `panda end this temporary plan` to end both. Timed reminders and tracked goals are managed separately. See [Agent Runtime](Agent-Runtime.md).
 
 ## Answer language
 

@@ -14,10 +14,10 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.2.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.3.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
-![Providers](https://img.shields.io/badge/model_providers-15-8957e5?style=flat-square)
+![Providers](https://img.shields.io/badge/provider_presets-14%2Bcustom-8957e5?style=flat-square)
 ![Integrations](https://img.shields.io/badge/plugin_integrations-19-d29922?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-43-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-12-cf222e?style=flat-square)
@@ -35,13 +35,13 @@
 <td width="33%" valign="top">
 
 ### 🗣️ Zero commands
-Players have no commands at all. Start a chat message with `panda`, talk like you would to a friend, and the agent handles the rest.
+Try `panda help me get home` or `@Panda! What is this?`. Send `panda chat mode` for a 60-second window where chat goes to Panda. Use `exit chat` to return to the normal channel.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🧠 A real agent
-A multi-step, parallel tool-calling loop with 79 tools and 43 on-demand skills. It decides whether to look, search or ask first. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
+The first turn selects a small set from 81 tools and 43 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
 
 </td>
 <td width="33%" valign="top">
@@ -96,11 +96,15 @@ Every state change needs the player's confirmation and runs as that player. Work
 [Panda] 🧭 home ↗ 230 blocks · height +8
 ```
 
+### Upgrading from 3.2.0
+
+Keep your data folder and replace the old JAR while the server is stopped. Run `/pandaadmin status` to check template overrides and `/pandaadmin status <player>` for player-specific eligibility. An existing `panda.cooldown: 5000` remains five seconds. Set `1000` to adopt the new default. See [installation](docs/wiki/en/Installation.md).
+
 ## 🚀 Quick start
 
 > Requirements: **Paper 26.3** · **Java 25** · an API key for a model with tool calling
 
-**1. Install**: put `PandaGPT-3.2.0.jar` in `plugins/` and restart.
+**1. Install**: put `PandaGPT-3.3.0.jar` in `plugins/` and restart.
 
 **2. Add a key**: edit `plugins/PandaGPT/config.yml`
 
@@ -194,7 +198,7 @@ Native adapters now cover NPCs, shop trading sessions, quest stages, islands, cu
 flowchart LR
     P["🎮 Player talks"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
     A -->|load_skill| S["📜 43 skills"]
-    A -->|tool calls| T["🛠️ 79 tools<br/>bounded concurrent reads"]
+    A -->|tool calls| T["🛠️ 81 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World · inventory · memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision"]
@@ -278,7 +282,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-Output: `target/PandaGPT-3.2.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
+Output: `target/PandaGPT-3.3.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
 
 ---
 

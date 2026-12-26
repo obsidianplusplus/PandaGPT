@@ -348,6 +348,15 @@ public final class SpatialMemory implements AutoCloseable {
         return gameTask(player, data -> confirmForget(player, data, List.of(id), token, playerMessage));
     }
 
+    /** 从该玩家的预览恢复原始证据集合。复用同一条原话、令牌、版本和期限校验路径。 */
+    public CompletableFuture<Boolean> confirmForgetByToken(UUID player, UUID token, String playerMessage) {
+        return gameTask(player, data -> {
+            ForgetPermit permit = forgetPermits.get(player);
+            if (permit == null) throw new IllegalArgumentException("No pending deletion preview");
+            return confirmForget(player, data, permit.evidence(), token, playerMessage);
+        });
+    }
+
     /** Legacy place/note tools use exactly the same preview, revision check and atomic deletion path. */
     public CompletableFuture<String> forgetLegacy(
             UUID player, UUID world, String selector, boolean place, UUID token, String playerMessage) {
@@ -513,14 +522,15 @@ public final class SpatialMemory implements AutoCloseable {
     }
 
     public boolean edit(UUID player, UnaryOperator<Data> update) {
-        return edit(player, update, () -> {});
+        return edit(player, update, saved -> {});
     }
 
-    private boolean edit(UUID player, UnaryOperator<Data> update, Runnable done) {
+    private boolean edit(UUID player, UnaryOperator<Data> update, Consumer<Boolean> done) {
         if (!request(player)) {
             return false;
         }
         return submit(() -> {
+            boolean saved = false;
             try {
                 // 绝不覆盖无法读取或解析失败的旧文件。
                 if (!ready(player)) {
@@ -531,6 +541,7 @@ public final class SpatialMemory implements AutoCloseable {
                 next = next.withGame(GameMemory.synchronize(next, settings.distillation()));
                 write(player, next);
                 cache.put(player, mask(player, next));
+                saved = true;
                 index(player, next);
                 evidenceChanged(player, previous, next);
                 Set<Key> retained = new HashSet<>();
@@ -545,13 +556,24 @@ public final class SpatialMemory implements AutoCloseable {
                 errors.accept(Lang.console(
                         "log.memory_save_failed", player, e.getClass().getSimpleName()));
             } finally {
-                done.run();
+                done.accept(saved);
             }
         });
     }
 
     /** 记录或更新同名地点；超过上限时优先淘汰自动记录的地点。 */
     public boolean remember(UUID player, Landmark landmark) {
+        return remember(player, landmark, saved -> {});
+    }
+
+    /** 玩家显式要求写入时，等待文件和缓存更新完成再返回。 */
+    public CompletableFuture<Boolean> persistLandmark(UUID player, Landmark landmark) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        if (!remember(player, landmark, result::complete)) result.complete(false);
+        return result;
+    }
+
+    private boolean remember(UUID player, Landmark landmark, Consumer<Boolean> receipt) {
         if (landmark.name().isBlank() || landmark.name().length() > 64) {
             return false;
         }
@@ -561,7 +583,7 @@ public final class SpatialMemory implements AutoCloseable {
             pendingLandmarks.merge(key, 1, Integer::sum);
             addOwner(key);
         }
-        Runnable done = () -> {
+        Consumer<Boolean> done = saved -> {
             synchronized (indexLock) {
                 pendingLandmarks.computeIfPresent(key, (k, count) -> count <= 1 ? null : count - 1);
                 if (!pendingLandmarks.containsKey(key)
@@ -569,6 +591,7 @@ public final class SpatialMemory implements AutoCloseable {
                     removeOwner(key);
                 }
             }
+            receipt.accept(saved);
         };
         boolean accepted = edit(
                 player,
@@ -593,7 +616,7 @@ public final class SpatialMemory implements AutoCloseable {
                 },
                 done);
         if (!accepted) {
-            done.run();
+            done.accept(false);
         }
         return accepted;
     }

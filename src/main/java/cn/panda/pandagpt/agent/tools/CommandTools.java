@@ -28,6 +28,8 @@ public final class CommandTools {
                 p -> plugin.service() != null && plugin.service().actions().enabled(p),
                 null,
                 (context, args) -> {
+                    if (!AssistantTools.playerRequest(context))
+                        return ToolResult.error("Only a current player request can create a proposal.");
                     var proposals = context.turn().proposals();
                     if (proposals.size() >= plugin.settings().maxActions()) {
                         return ToolResult.error("Too many commands in one reply.");
@@ -39,6 +41,8 @@ public final class CommandTools {
                     try {
                         String command =
                                 plugin.service().actions().validate(context.player(), Schema.text(args, "command"));
+                        if (proposals.stream().anyMatch(item -> item.command().equals(command)))
+                            return ToolResult.ok("This command is already queued for confirmation. It has not run.");
                         proposals.add(new ProposedCommand(command, reason));
                         return ToolResult.ok("Queued /" + command
                                 + " for the player's confirmation after your reply. It has NOT run.");

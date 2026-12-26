@@ -4,7 +4,7 @@ panda:
     default: 'zh_CN' # 控制台与未匹配语言的默认语言：zh_CN zh_TW en_US ja_JP ko_KR es_ES fr_FR de_DE ru_RU pt_BR ar_SA hi_IN
     per_player: true # 按玩家客户端语言显示消息；关闭后所有人使用默认语言。
   agent:
-    max_steps: 8 # 每次对话最多请求模型的次数；Agent 会在其中自行调用工具、查看结果、再决定下一步。
+    max_steps: 8 # 2–16， 每次对话最多请求模型的次数；Agent 会在其中自行调用工具、查看结果、再决定下一步。
     max_parallel_reads: 3 # 独立只读工具最多同时等待的数量（1–8）；写入工具仍串行。
     max_tool_calls: 16 # 每次对话最多执行的工具调用数。
     turn_timeout_seconds: 120 # 每次对话的总时长上限，包含全部模型请求与工具执行（例如等待视觉采样）。
@@ -16,8 +16,9 @@ panda:
       max_follow_ups: 3 # 每项请求最多自动复查回合数（0–6），每回合仍可多次调用模型；0 关闭任务复查。
     disabled_skills: [] # 关闭的技能名称，例如 [commands, vision]；技能文件位于 plugins/PandaGPT/skills/。
   trigger_word: 'panda' # 匹配聊天开头的 panda 或 @panda。
+  trigger_aliases: [] # 可选的其他称呼，例如 [熊猫, 小潘]。仅匹配句首。
   personality: '你是 Minecraft 服务器助手 Panda。用玩家提问的语言简洁回答。根据提供的服务器事实回答；不知道就明确说明。不要声称已经执行任何尚未执行的动作。'
-  cooldown: 5000 # 毫秒；每位玩家同时也只能有一个在途请求。
+  cooldown: 1000 # 毫秒。可排队一条补充，仍按冷却间隔执行。
   cancel_chat_message: true
   history_rounds: 5 # 完整问答轮数，不是单条消息数。
   max_sessions: 1000
@@ -162,8 +163,8 @@ panda:
   environment_awareness:
     enabled: true
     radius: 20
-    max_entities: 8
-    max_recipes: 6
+    max_entities: 8 # 0 关闭附近生物查询
+    max_recipes: 6 # 单次配方结果上限，0 关闭配方查询与可合成列表
   command_awareness:
     enabled: true
     allow_execution: false # AI 文本永远不会被执行，只有工具提案可以被确认。

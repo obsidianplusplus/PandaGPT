@@ -20,7 +20,9 @@ import java.util.UUID;
  * <p>OpenAI、Azure、xAI、Mistral、Groq、OpenRouter、DeepSeek、通义千问、Kimi、智谱、豆包、硅基流动与自定义兼容接口共用本格式。
  */
 final class OpenAiFormat implements WireFormat {
-    static final OpenAiFormat INSTANCE = new OpenAiFormat();
+    static final OpenAiFormat INSTANCE = new OpenAiFormat(false);
+    static final OpenAiFormat DEEPSEEK = new OpenAiFormat(true);
+    private final boolean deepSeek;
 
     @Override
     public URI uri(Settings settings) {
@@ -47,7 +49,12 @@ final class OpenAiFormat implements WireFormat {
         system.addProperty("content", request.systemPrompt());
         messages.add(system);
         for (Message m : request.messages()) {
-            messages.add(message(m, settings.visionInput()));
+            messages.add(message(
+                    m,
+                    settings.visionInput(),
+                    deepSeek
+                            && settings.provider() == Provider.DEEPSEEK
+                            && !request.tools().isEmpty()));
         }
         body.add("messages", messages);
         if (!request.tools().isEmpty()) {
@@ -64,7 +71,7 @@ final class OpenAiFormat implements WireFormat {
         return body.toString();
     }
 
-    private static JsonObject message(Message m, boolean vision) {
+    private static JsonObject message(Message m, boolean vision, boolean replayReasoning) {
         JsonObject message = new JsonObject();
         message.addProperty("role", m.role());
         switch (m.role()) {
@@ -73,6 +80,9 @@ final class OpenAiFormat implements WireFormat {
                 message.addProperty("content", m.content());
             }
             case "assistant" -> {
+                if (replayReasoning && m.reasoningContent() != null) {
+                    message.addProperty("reasoning_content", m.reasoningContent());
+                }
                 if (m.content().isEmpty() && !m.toolCalls().isEmpty()) {
                     message.add("content", com.google.gson.JsonNull.INSTANCE);
                 } else {
@@ -156,8 +166,16 @@ final class OpenAiFormat implements WireFormat {
         if (text.isBlank() && calls.isEmpty()) {
             throw new LocalizedIOException("ai.empty");
         }
-        return new AiResponse(text.strip(), calls, null);
+        String reasoning = deepSeek
+                        && message.has("reasoning_content")
+                        && message.get("reasoning_content").isJsonPrimitive()
+                        && message.getAsJsonPrimitive("reasoning_content").isString()
+                ? message.get("reasoning_content").getAsString()
+                : null;
+        return new AiResponse(text.strip(), calls, null, reasoning);
     }
 
-    private OpenAiFormat() {}
+    private OpenAiFormat(boolean deepSeek) {
+        this.deepSeek = deepSeek;
+    }
 }

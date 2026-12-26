@@ -14,10 +14,10 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.2.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.3.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
-![Providers](https://img.shields.io/badge/模型服务商-15-8957e5?style=flat-square)
+![Providers](https://img.shields.io/badge/模型预设-14%2B自定义-8957e5?style=flat-square)
 ![Integrations](https://img.shields.io/badge/插件集成-19-d29922?style=flat-square)
 ![Skills](https://img.shields.io/badge/技能-43-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/语言-12-cf222e?style=flat-square)
@@ -35,13 +35,13 @@
 <td width="33%" valign="top">
 
 ### 🗣️ 零命令
-玩家没有任何命令。在聊天开头说 `panda`，像跟朋友说话一样，剩下的交给 Agent。
+直接说 `panda帮我带路` 或 `@Panda！看看这个`。用 `panda 连续对话` 开启 60 秒续聊，期间普通聊天会发给 Panda。发送 `退出对话` 恢复公屏聊天。
 
 </td>
 <td width="33%" valign="top">
 
 ### 🧠 真正的 Agent
-多步、并行的工具调用循环，79 个工具、43 个技能按需加载，自己决定先看、先查还是先问。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
+从 81 个工具和 43 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
 
 </td>
 <td width="33%" valign="top">
@@ -96,11 +96,15 @@
 [Panda] 🧭 家 ↗ 230 格 · 高差 +8
 ```
 
+### 从 3.2.0 升级
+
+保留现有数据目录，停服替换旧 JAR 后重启。用 `/pandaadmin status` 检查旧版默认模板与自定义覆盖，用 `/pandaadmin status 玩家名` 检查可用能力。旧配置中的 `panda.cooldown: 5000` 仍为 5 秒，改成 `1000` 可采用新默认值。详见[升级说明](docs/wiki/zh/Installation.md)。
+
 ## 🚀 快速开始
 
 > 环境：**Paper 26.3** · **Java 25** · 一个支持工具调用的模型 API 密钥
 
-**1. 安装**：把 `PandaGPT-3.2.0.jar` 放进 `plugins/` 并重启。
+**1. 安装**：把 `PandaGPT-3.3.0.jar` 放进 `plugins/` 并重启。
 
 **2. 填写密钥**：编辑 `plugins/PandaGPT/config.yml`
 
@@ -194,7 +198,7 @@ panda:
 flowchart LR
     P["🎮 玩家说话"] --> A["🧠 Agent<br/>系统提示 + 技能目录"]
     A -->|load_skill| S["📜 43 个技能"]
-    A -->|调用工具| T["🛠️ 79 个工具<br/>独立只读工具受控并发"]
+    A -->|调用工具| T["🛠️ 81 个工具<br/>独立只读工具受控并发"]
     T --> W["🌍 世界 · 背包 · 记忆"]
     T --> I["🔌 插件 API"]
     T --> V["👁️ 视觉重建"]
@@ -278,7 +282,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物：`target/PandaGPT-3.2.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
+产物：`target/PandaGPT-3.3.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
 
 ---
 

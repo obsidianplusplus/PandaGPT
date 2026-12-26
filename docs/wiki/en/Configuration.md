@@ -10,7 +10,7 @@
 
 The configuration lives in `plugins/PandaGPT/config.yml` (currently `config_version: 3`). After editing, run `/pandaadmin reload`: the plugin **fully validates and builds the new modules first** and swaps them in only when everything succeeds; on any error the running service is kept and the reason is shown in chat and the console.
 
-> 💡 New options added by an upgrade are filled into your file automatically; existing values are kept.
+> PandaGPT 3.3.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
 
 ## Contents
 
@@ -29,31 +29,36 @@ See [Languages](Languages.md).
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
-| `panda.agent.max_steps` | 8 | 1–16 | Model requests per turn |
+| `panda.agent.max_steps` | 8 | 2–16 | Model steps per turn, reserving the last step for the answer. Legacy 1 runs as 2 |
 | `panda.agent.max_tool_calls` | 16 | 1–48 | Tool calls per turn |
 | `panda.agent.max_parallel_reads` | 3 | 1–8 | Concurrent independent reads; writes and unmarked tools remain sequential |
 | `panda.agent.turn_timeout_seconds` | 120 | 10–600 | Total time per turn, including all model requests and tools |
 | `panda.agent.max_tool_result_chars` | 6000 | 500–32000 | Tool result budget; oversized memory evidence is rejected, other truncation is labeled |
 | `panda.agent.proactive` | `true` | | AI makes the final routine-message decision; disabled or failed turns stay silent |
-| `panda.agent.runtime.enabled` | `true` | | Session plans, activity interpretations and bounded rechecks; off hides the 3 runtime tools |
+| `panda.agent.runtime.enabled` | `true` | | Session plans and bounded checks. Disabling hides `runtime_status`, `update_plan`, `schedule_follow_up` and `stop_plan` |
 | `panda.agent.runtime.follow_up_min_seconds` | 60 | 30–1800 | Minimum model-chosen delay; any single delay is at most 1800 seconds |
 | `panda.agent.runtime.max_follow_ups` | 3 | 0–6 | Automatic follow-up turns per request; each may make multiple model calls, proactive turns cannot refill it, 0 disables task checks |
 | `panda.agent.disabled_skills` | `[]` | | Disabled skills, e.g. `[commands, vision]` |
+
+Each turn filters by skills, integrations, player permissions and turn type. The initial tool selection uses the question and conversation context automatically. Use [skill keywords](Skills-and-Prompts.md) to adjust local ranking and `/pandaadmin status <online-player>` to diagnose missing tools.
 
 ## Conversation
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.trigger_word` | `panda` | Trigger word at the start of chat (`panda` or `@panda`); no spaces, must not start with `@` |
+| `panda.trigger_word` | `panda` | Case-insensitive name at the start of chat. Players may add `@`. Omit spaces and leading `@` from the setting |
+| `panda.trigger_aliases` | `[]` | Optional aliases, e.g. `[熊猫, 小潘]`. Up to 12 names of 1–32 letters, numbers, underscores or hyphens |
 | `panda.personality` | (Chinese persona) | Persona written into the system prompt |
-| `panda.cooldown` | 5000 | Per-player cooldown (ms) |
-| `panda.cancel_chat_message` | `true` | Hide the chat message that triggered Panda |
-| `panda.history_rounds` | 5 | Full Q&A rounds kept (0–50) |
+| `panda.cooldown` | 1000 | Per-player cooldown (ms, 0–3600000). One different follow-up may queue during a turn or cooldown |
+| `panda.cancel_chat_message` | `true` | Hide questions. Chat mode and complete memory deletion codes are always hidden |
+| `panda.history_rounds` | 5 | Full Q&A rounds kept (0–50). Zero also disables recent tool candidate summaries |
 | `panda.max_sessions` | 1000 | Session and working-task capacity; the oldest idle session may be evicted when full |
 | `panda.session_ttl_seconds` | 1800 | Idle session expiry; clearing also cancels pending task checks |
 | `panda.max_prompt_chars` | 2000 | Max characters per question |
-| `panda.context_char_budget` | 16000 | Per-step prompt/message/tool-argument character budget; not a token or complete wire-byte limit |
+| `panda.context_char_budget` | 16000 | Text budget per step. Tool declarations and images have a separate size estimate. Large images can fall back to observation text. Older history is evicted by round |
 | `panda.max_output_tokens` | 1000 | Max output tokens per step |
+
+For example, `panda帮我回家` matches and `pandastore` does not. Players can send `panda chat mode` or `panda 连续对话` and wait for confirmation. For 60 seconds, all regular chat goes to Panda without needing a prefix. Send `exit chat` or `退出对话` to leave early. Expiry, logout and reload restore ordinary chat. See [Talking to Panda](Talking-to-Panda.md).
 
 ## Model
 
@@ -68,7 +73,7 @@ panda:
       vision: true
 ```
 
-All 15 providers are listed in [Model Providers](Model-Providers.md). Keys can also come from `PANDAGPT_<PROVIDER>_API_KEY`.
+See [Model Providers](Model-Providers.md) for 14 presets and the custom endpoint. Keys can also come from `PANDAGPT_<UPPERCASE_PROVIDER_ID>_API_KEY`.
 
 ## Requests
 
@@ -104,14 +109,23 @@ See [Game Memory & Distillation](Game-Memory.md).
 | `panda.perception.max_entities` | 16 | Entities kept |
 | `panda.perception.max_players` | 128 | Players with memory loaded at once |
 | `panda.perception.proactive` | `true` | Perception proactive switch, including immediate alerts; off also prevents runtime checks |
-| `panda.perception.suggestion_seconds` | 900 | Minimum gap between routine event evaluations; not a task-check or reminder interval |
+| `panda.perception.suggestion_seconds` | 900 | Gap after routine delivery or model silence. Task checks and reminders are controlled separately |
 | `panda.perception.routine_per_half_hour` | 2 | Routine event evaluations per half hour; 0 disables this source only, not scheduled task checks |
+
+### On-demand environment queries
+
+| Key | Default | Meaning |
+|---|---|---|
+| `panda.environment_awareness.enabled` | `true` | Controls `nearby_entities` and `world_conditions` |
+| `panda.environment_awareness.radius` | 20 | Maximum nearby entity radius (1–48 blocks) |
+| `panda.environment_awareness.max_entities` | 8 | Entity result cap (0–32). Zero hides `nearby_entities` |
+| `panda.environment_awareness.max_recipes` | 6 | Recipe cap for `find_recipes` and page size for `craftable_now` (0–16). Zero hides both tools |
 
 ## Vision
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.vision.enabled` | `true` | Master switch for vision captures |
+| `panda.vision.enabled` | `true` | Master switch. `inspect_target`, `look`, `focus_object` and `recall_surroundings` require `pandagpt.vision`. Particle outlines additionally require `pandagpt.vision.debug` |
 | `panda.vision.width` / `height` | 160 / 90 | Capture resolution (16–320 / 16–180) |
 | `panda.vision.vertical_fov` | 70 | Vertical field of view (30–110) |
 | `panda.vision.max_distance` | 96 | Max ray distance (8–128) |
@@ -120,7 +134,7 @@ See [Game Memory & Distillation](Game-Memory.md).
 | `panda.vision.time_budget_ms` | 2 | Soft time budget per tick (0.25–5) |
 | `panda.vision.max_concurrent_captures` | 2 | Concurrent captures (1–4) |
 | `panda.vision.timeout_ticks` | 200 | Cancel after this many ticks |
-| `panda.vision.cooldown_seconds` | 10 | Per-player cooldown |
+| `panda.vision.cooldown_seconds` | 10 | Per-player full-scene capture cooldown. A single crosshair ray is exempt |
 | `panda.vision.movement_tolerance` | 0.35 | Allowed movement during capture (blocks) |
 | `panda.vision.angle_tolerance` | 3 | Allowed head turn during capture (degrees) |
 | `panda.vision.max_debug_particles` | 64 | Debug particle cap |
@@ -150,7 +164,7 @@ See [Game Memory & Distillation](Game-Memory.md).
 
 ## Commands
 
-See [Command Proposals](Command-Proposals.md).
+Command proposals default to off. Enabling them still requires `pandagpt.actions`, an allowed command and explicit confirmation. Use the button or a prefixed reply such as `panda do it`. Questions about the command leave it pending. See [Command Proposals](Command-Proposals.md).
 
 | Key | Default |
 |---|---|
@@ -166,7 +180,7 @@ See [Command Proposals](Command-Proposals.md).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.logging.enabled` | `true` | File logging; by default only UUIDs and events |
+| `panda.logging.enabled` | `true` | Log UUID, events and diagnostics including tool outcome, duration and counts |
 | `panda.logging.conversations` | `false` | Log raw questions and answers only when enabled |
 | `panda.logging.max_bytes` | 1048576 | Size of one log file |
 | `panda.logging.files` | 3 | Rotated files kept |

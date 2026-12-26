@@ -31,6 +31,12 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         if (!sender.hasPermission("pandagpt.admin")) {
             return true;
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("status")) {
+            var target = plugin.getServer().getPlayerExact(args[1]);
+            sender.sendMessage(Component.text(
+                    target == null ? "Player offline" : plugin.service().diagnose(target)));
+            return true;
+        }
         String action = args.length == 1 ? args[0].toLowerCase(Locale.ROOT) : "";
         switch (action) {
             case "status" ->

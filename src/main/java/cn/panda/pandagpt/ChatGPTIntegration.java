@@ -123,6 +123,7 @@ public final class ChatGPTIntegration extends JavaPlugin {
                             this,
                             () -> {
                                 var budget = vision.newBudget();
+                                service.chatTick();
                                 vision.tick(budget);
                                 perception.tick(budget);
                                 if (budget.background() && budget.available()) service.tick();
@@ -174,6 +175,7 @@ public final class ChatGPTIntegration extends JavaPlugin {
         if (next.maxPromptChars() >= next.contextBudget()) {
             throw new LocalizedException("config.prompt_exceeds_budget");
         }
+        String resourceStatus = cn.panda.pandagpt.agent.BundledDefaults.compare(folder);
         Path knowledgePath = folder.resolve("knowledge.md");
         if (Files.size(knowledgePath) > MAX_KNOWLEDGE_BYTES) {
             throw new LocalizedException("config.knowledge_too_large");
@@ -268,6 +270,8 @@ public final class ChatGPTIntegration extends JavaPlugin {
                                 provider, next.memory().distillOutputTokens()));
         Messages.install(messages);
         service = replacement;
+        replacement.templateStatus(resourceStatus);
+        getLogger().info(resourceStatus);
         this.recipes = recipes;
         this.knowledge = new KnowledgeBase(knowledge);
         this.integrations = detected;
@@ -276,9 +280,7 @@ public final class ChatGPTIntegration extends JavaPlugin {
         perception = nextPerception;
         textures = nextTextures;
         settings = next;
-        triggerPattern = Pattern.compile(
-                "^\\s*@?" + Pattern.quote(next.trigger()) + "(?:\\s+|[,:：，]\\s*|$)(.*)$",
-                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.DOTALL);
+        triggerPattern = ChatListener.trigger(next.trigger(), next.aliases());
         if (previousPerception != null) {
             previousPerception.close();
         }

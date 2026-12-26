@@ -8,7 +8,7 @@
 
 # 🔔 Proactive Assistant
 
-> A good assistant is quiet most of the time. Panda only speaks up when it is **genuinely useful**, and every time the agent checks the facts before deciding to say anything.
+> The model checks routine suggestions before deciding whether to interrupt. Urgent local risks appear directly in the action bar.
 
 ## How it works
 
@@ -23,15 +23,15 @@ flowchart TD
     A -->|model unavailable| N
 ```
 
-## Signals that start a proactive turn
+## Signals that may prompt a suggestion
 
 | Signal | When | Panda might say |
 |---|---|---|
 | ✅ Goal materials ready | Everything for your goal item is in your inventory | "You have everything for the iron pickaxe, and there's a crafting table right here." |
 | 🛠️ Craft on the way | Materials ready and a crafting table observed nearby | Same, pointing at the table |
 | ⛏️ Departure check | Leaving home (8 blocks) with a mining goal | "Only 3 torches left; top up first?" |
-| ❤️ Low health / hunger | Persistently low values | "You're nearly starving; there's bread in your bag." |
-| 🌙 Nightfall far from home | It's getting dark and you're far away | "It's dark; home is 230 blocks north-east." |
+| ❤️ Low health / hunger | Health or food level ≤ 6 | “Hunger is low. There’s bread in your inventory.” |
+| 🌙 Nightfall far from home | Overworld time 12500–13500, more than 96 blocks horizontally from home | “It’s dark. Home is 230 blocks northeast.” |
 | 💀 Just died | After a death | "You died near the mine entrance; your items vanish in about 5 minutes. Want me to guide you?" |
 | ⚠️ Local risk | Drops or lava ahead | Shown in the action bar directly, no model |
 
@@ -39,14 +39,16 @@ flowchart TD
 
 - **Game data stays read-only**, e.g. `goal_status`, `locate_place`, `nearby_entities`, `last_death`, `economy_balance`, `regions_here`, plus temporary planning, bounded checks and `stay_silent`.
 - **Cannot** propose commands, change gameplay goals, set game reminders or change gameplay state; working-plan updates only affect the assistant's temporary state.
-- One sentence of about 40 characters (Chinese) or a short line, saying what was found and what to do. No small talk, no questions.
+- Explain the change and a useful next step briefly in the player’s client language. If there is no reliable update, the model can choose `stay_silent`.
 - The model makes the final routine-message decision. Unavailable models or disabled proactive turns stay silent; candidate text is never sent as a fallback.
 
 ## Model-scheduled task checks
 
 Beyond game events, the model may maintain a plan for an actual multi-step player request and choose rechecks by time or changed observations. A check includes recent conversation, the original request, task state and fresh observations. The model verifies progress and decides whether to wait, adapt the plan, speak or stay silent. Simple questions should not create ongoing tasks.
 
-Defaults are a minimum 60-second delay and 3 automatic follow-up turns per request, separate from the game-event rate limits below. Unchanged snapshots do not trigger `state_change`. A timer triggers one evaluation; another requires an explicit model schedule and remaining allowance. Each follow-up turn may make multiple model calls within `panda.agent.max_steps`. A check expires 30 minutes beyond its due time. New questions, quiet mode, logout, cleared sessions and reloads cancel background work.
+The default minimum delay is 60 seconds with up to 3 checks per plan, separate from routine event limits. Each trigger starts a single evaluation. Further checks require explicit scheduling and remaining allowance. Each turn may still make multiple model calls. Checks expire 30 minutes after the due time.
+
+New questions can interrupt running background work. Ordinary questions preserve pending checks. Say `panda stop checking in` to cancel a check or `panda end this temporary plan` to end both. Quiet mode, logout, clearing the session and reloads also cancel checks.
 
 Working plans do not survive restart and authorize neither command execution nor persistent-memory mutations. See the [agent runtime](Agent-Runtime.md). Geometry observation still uses no model; event evaluations and scheduled checks add model requests and cost.
 
@@ -54,14 +56,14 @@ Working plans do not survive restart and authorize neither command execution nor
 
 | Rule | Default |
 |---|---|
-| Minimum gap between routine event evaluations | 15 minutes (`perception.suggestion_seconds: 900`) |
-| Event evaluations per rolling half hour | 2 (`perception.routine_per_half_hour: 2`; 0 disables) |
-| Same fact | Deduplicated, never repeated |
-| Pending queue | Keeps only the single most valuable tip; dropped if no good moment within 20 seconds |
+| Gap after routine delivery or model silence | 15 minutes (`perception.suggestion_seconds: 900`) |
+| Routine evaluations per rolling half hour | 2 (`perception.routine_per_half_hour: 2`, 0 disables this source). Accepted evaluations count even if no message is sent |
+| Same fact | Deduplicated after delivery for about half an hour, with up to 64 keys |
+| Waiting candidates | One high-priority suggestion with a 20-second lifetime |
 | After combat, placing/breaking or interacting | Routine tips wait 5 seconds |
 | Conditions no longer true | Missing materials again, goal cancelled, moved away, logged out, etc. withdraw the tip |
 
-Urgent local risks use separate short-term deduplication and don't count toward the routine limit.
+A model or queue failure does not mark a suggestion as delivered. Valid candidates may retry after about 3 seconds, subject to the evaluation budget. Urgent local risks are handled separately. Admins can check `evaluated`, `deferred`, `silent`, `expired` and `sent` separately in `/pandaadmin status`.
 
 ## Switches
 
@@ -70,7 +72,7 @@ Urgent local risks use separate short-term deduplication and don't count toward 
 | Player opts out | Tell Panda "don't disturb me"; "you can remind me again" to resume |
 | Disable AI proactive messages and task checks | `panda.agent.proactive: false` |
 | Disable proactive tips entirely | `panda.perception.proactive: false` |
-| Disable perception, goals and memory | `panda.perception.enabled: false` |
+| Disable perception and goal tracking | `panda.perception.enabled: false`. Game memory has a separate `panda.memory.enabled` switch |
 
 Quiet mode also hides the goal bar, but players can still ask anything at any time.
 

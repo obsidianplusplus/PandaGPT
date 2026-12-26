@@ -12,7 +12,7 @@
 
 **零命令的 Minecraft AI Agent：能看、能记、会查、会提醒，玩家只需要说话。**
 
-Paper 26.3 · Java 25 · 15 家模型服务商 · 19 个插件集成 · 43 个技能 · 12 种语言
+Paper 26.3 · Java 25 · 14 个模型服务商预设和自定义接口 · 19 个插件集成 · 43 个技能 · 12 种语言
 
 </div>
 
@@ -33,11 +33,11 @@ Paper 26.3 · Java 25 · 15 家模型服务商 · 19 个插件集成 · 43 个�
 
 ### 入门
 - 📦 [安装与升级](Installation.md)：放入 JAR、填写密钥、自动下载官方纹理，三分钟上手
-- 🤖 [模型服务商](Model-Providers.md)：OpenAI、Gemini、Claude、DeepSeek、通义千问、Kimi、智谱、豆包等 15 家
+- 🤖 [模型服务商](Model-Providers.md)：OpenAI、Gemini、Claude、DeepSeek、通义千问、Kimi、智谱、豆包等 14 个预设和自定义接口
 - 💬 [和 Panda 对话](Talking-to-Panda.md)：零命令的交互方式与大量对话示例
 
 ### 核心机制
-- 🧠 [Agent 与工具](Agent-and-Tools.md)：多步工具调用循环与 79 个工具一览
+- 🧠 [Agent 与工具](Agent-and-Tools.md)：多步工具调用循环与 81 个工具一览
 - 🧭 [智能体运行时](Agent-Runtime.md)：AI 维护计划、判断活动状态并安排有限复查
 - 🧠 [游戏记忆与记忆蒸馏](Game-Memory.md)：玩家需要时找回正确的事件、事实、计划与经验
 - 📜 [技能与提示词](Skills-and-Prompts.md)：渐进式披露的技能系统，以及如何编写自己的技能
@@ -66,7 +66,7 @@ Paper 26.3 · Java 25 · 15 家模型服务商 · 19 个插件集成 · 43 个�
 flowchart LR
     P["🎮 玩家<br/>panda 帮我看看这是什么"] --> A["🧠 Agent<br/>系统提示 + 技能目录"]
     A -->|load_skill| S["📜 技能"]
-    A -->|调用工具| T["🛠️ 79 个工具<br/>独立只读工具受控并发"]
+    A -->|调用工具| T["🛠️ 81 个工具<br/>独立只读工具受控并发"]
     T --> W["🌍 世界 / 背包 / 记忆"]
     T --> I["🔌 外部插件 API"]
     T --> V["👁️ 视觉重建"]

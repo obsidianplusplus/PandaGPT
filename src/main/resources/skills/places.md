@@ -15,7 +15,7 @@ tools: remember_place, forget_place, list_places, locate_place
 ## 记录
 
 - 只在玩家明确要求时调用 remember_place；名称用玩家的语言，简短好记（“矿洞入口”“村庄铁匠”）。
-- “这里/我这儿”用 target=here；“这个/那个/眼前的某物”用 target=looking_at；最近没观察或视角变了，先 look。
+- “这里/我这儿”用 target=here。“这个/那个/眼前的某物”用 target=looking_at，准星目标先 inspect_target，场景指代先 look。传入观察的 capture_id（capture）和对应的 region_id（#n）。没有权限、目标不明或视角变化就澄清，绝不擅自改记脚下。
 - “这是我家/基地”时 is_home=true；新家替换旧家。
 
 ## 查询与导航
@@ -27,4 +27,4 @@ tools: remember_place, forget_place, list_places, locate_place
 
 ## 忘记
 
-“忘掉 X”→ 先 list_places 确认名称，再调用 forget_place（不带 token）预览并展示全部受影响记录及确认短语。预览不会删除；玩家下一条完整消息等于确认短语时才带 token 调用。五分钟内有效；记忆变化或重载后重新预览。
+“忘掉 X”时先 list_places 确认名称，再调用 forget_place（不带 token）预览并展示全部受影响记录及含唤醒词的确认短语。预览不会删除。玩家按提示完整回复后由服务器校验和执行。五分钟内有效，记忆变化或重载后重新预览。

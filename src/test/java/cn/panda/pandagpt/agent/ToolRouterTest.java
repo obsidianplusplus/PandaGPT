@@ -1,0 +1,165 @@
+package cn.panda.pandagpt.agent;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import cn.panda.pandagpt.ai.Message;
+import com.google.gson.JsonObject;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ToolRouterTest {
+    SkillLibrary skills;
+    Map<String, AgentTool> tools;
+
+    private static AgentTool named(String name) {
+        return AgentTool.of(name, name, Schema.object(), p -> true, null, (c, a) -> ToolResult.ok("test"));
+    }
+
+    @BeforeEach
+    void setup() throws Exception {
+        skills = SkillLibrary.load(null, Set.of());
+        tools = new LinkedHashMap<>();
+        skills.enabledTools().forEach(k -> tools.put(k, named(k)));
+        tools.remove("respond_to_pending_action");
+        tools.remove("stay_silent");
+    }
+
+    private ToolRouter route(String text) {
+        return new ToolRouter(skills, tools, List.of(Message.user(text)), "");
+    }
+
+    private static Set<String> names(ToolRouter router) {
+        return router.declarations().stream()
+                .map(t -> t.get("name").getAsString())
+                .collect(Collectors.toSet());
+    }
+
+    private static JsonObject arg(String key, String value) {
+        var args = new JsonObject();
+        args.addProperty(key, value);
+        return args;
+    }
+
+    @Test
+    void initialToolsAreBoundedAndMatchDifferentPurposes() {
+        var hello = names(route("你好"));
+        var trip = names(route("迷路了，带我回家"));
+        var reminder = names(route("十分钟后提醒我收麦子"));
+        assertTrue(hello.size() <= 14 && trip.size() <= 14 && reminder.size() <= 14);
+        assertFalse(hello.contains("set_reminder"));
+        assertFalse(hello.contains("guide_to"));
+        assertTrue(hello.containsAll(Set.of("load_skill", "find_tools", "get_player_status")));
+        assertTrue(trip.containsAll(Set.of("guide_to", "list_places", "locate_place")));
+        assertTrue(reminder.containsAll(Set.of("set_reminder", "list_reminders")));
+        assertTrue(names(route("我这身装备下界还差啥，缺的能做吗？"))
+                .containsAll(Set.of("get_player_status", "inspect_item", "find_recipes", "craftable_now")));
+        assertTrue(names(route("记住我指着的那个箱子")).containsAll(Set.of("inspect_target", "remember_place")));
+        for (String query : List.of("I am lost", "me perdí, a casa", "как вернуться домой", "家に帰りたい")) {
+            assertTrue(names(route(query)).contains("guide_to"), query);
+        }
+    }
+
+    @Test
+    void everydayExpressionsPrioritizeTheirOwnDomain() {
+        assertTrue(names(route("把这里记成营地")).contains("remember_place"));
+        assertTrue(names(route("这事不用盯了")).containsAll(Set.of("stop_plan", "clear_goal")));
+        assertFalse(names(route("我迷路了，带我回家")).contains("set_reminder"));
+        assertTrue(names(route("铁镐咋做")).contains("find_recipes"));
+        assertFalse(names(route("铁镐咋做")).contains("set_goal"));
+        assertTrue(names(route("够做铁镐就叫我，先帮我盯着")).contains("set_goal"));
+        var ordered = route("左边那个箱子，记一下").declarations().stream()
+                .map(x -> x.get("name").getAsString())
+                .toList();
+        assertTrue(ordered.contains("look") && ordered.indexOf("look") < ordered.indexOf("inspect_target"));
+    }
+
+    @Test
+    void followupsAndPendingActionsReceiveContext() {
+        tools.put("respond_to_pending_action", named("respond_to_pending_action"));
+        var router = new ToolRouter(
+                skills,
+                tools,
+                List.of(Message.user("提醒我收菜"), new Message("assistant", "明天？"), Message.user("第二个呢？")),
+                "goal_status update_plan");
+        var names = names(router);
+        assertTrue(
+                names.containsAll(Set.of("respond_to_pending_action", "list_reminders", "goal_status", "update_plan")));
+        tools.remove("respond_to_pending_action");
+        tools.put("stay_silent", named("stay_silent"));
+        assertTrue(names(route("ambient")).contains("stay_silent"));
+        assertFalse(names(route("ambient")).contains("respond_to_pending_action"));
+    }
+
+    @Test
+    void discoveryExpandsWithinTheAuthorizedSetAndPinsHistory() {
+        tools.remove("propose_command");
+        var router = route("你好");
+        var initial = names(router);
+        assertFalse(initial.contains("set_reminder"));
+        assertFalse(
+                router.route("load_skill", arg("name", "reminders")).content().startsWith("ERROR"));
+        assertTrue(names(router).containsAll(Set.of("set_reminder", "cancel_reminder", "list_reminders")));
+        assertTrue(names(router).containsAll(initial));
+        assertNull(router.route("preview_structure", new JsonObject()));
+        assertTrue(names(router).contains("preview_structure"));
+        assertTrue(router.route("find_tools", arg("query", "block_history"))
+                .content()
+                .contains("block_history"));
+        assertTrue(names(router).contains("block_history"));
+        assertTrue(router.route("find_tools", arg("query", " ")).content().startsWith("ERROR"));
+        assertTrue(router.route("load_skill", arg("name", "no_such_skill"))
+                .content()
+                .startsWith("ERROR"));
+        router.route("find_tools", arg("query", "propose_command"));
+        assertNull(router.route("propose_command", new JsonObject()));
+        assertFalse(names(router).contains("propose_command"));
+    }
+
+    @Test
+    void catalogAndSkillTextNeverAdvertiseRestrictedExamples() {
+        Set<String> restricted = Set.of("get_player_status", "list_server_commands", "recall_surroundings");
+        var catalog = skills.catalog(restricted);
+        assertTrue(catalog.contains("list_server_commands") || catalog.contains("只可查询命令"));
+        assertTrue(catalog.contains("无法获取新画面"));
+        assertFalse(catalog.contains("propose_command"));
+        assertFalse(catalog.contains("先 look"));
+        assertFalse(catalog.contains("- places:"));
+        assertFalse(catalog.contains("respond_to_pending_action"));
+        assertFalse(skills.instructions(skills.get("vision"), restricted).contains("inspect_target"));
+        assertFalse(skills.instructions(skills.get("commands"), restricted).contains("propose_command"));
+        assertTrue(skills.catalog(Set.of()).contains("- combat:"));
+    }
+
+    @Test
+    void customSkillsCanBeFoundWithoutBuiltInKeywords(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve("fest.md"), """
+                ---
+                name: fest
+                description: 元宵灯会的谜题和彩蛋
+                tools: festival_index
+                keywords: [金兔集市， Paper Moon]
+                ---
+                A server event.
+                """);
+        skills = SkillLibrary.load(folder, Set.of());
+        tools.put("festival_index", named("festival_index"));
+        assertTrue(names(route("灯会在哪")).contains("festival_index"));
+        assertEquals(List.of("金兔集市", "Paper Moon"), skills.get("fest").keywords());
+        assertTrue(names(route("还有金兔集市吗")).contains("festival_index"));
+        assertTrue(names(route("when is PAPER MOON?")).contains("festival_index"));
+        assertFalse(skills.catalog().contains("Paper Moon"));
+        assertThrows(
+                java.io.IOException.class,
+                () -> SkillLibrary.parse(
+                        "---\nname: x\ndescription: test\nkeywords: " + "x".repeat(65) + "\n---\nbody", "x.md"));
+        var small = new ToolRouter(skills, Map.of("custom", named("custom")), List.of(), "");
+        assertTrue(names(small).contains("custom"));
+        assertTrue(small.route("load_skill", arg("name", "fest")).content().startsWith("ERROR"));
+        assertFalse(names(small).contains("festival_index"));
+    }
+}

@@ -59,6 +59,66 @@ class HttpAiProviderTest {
     }
 
     @Test
+    void deepSeekRequiredFieldsStayOnProviderWireAndOutOfDiagnostics() throws Exception {
+        String json = """
+                {"choices":[{"finish_reason":"tool_calls","message":{"content":null,
+                "reasoning_content":"  opaque_marker  ","tool_calls":[
+                {"id":"call_1","type":"function","function":{"name":"get_player_status","arguments":"{}"}}]}}]}
+                """;
+        var result = HttpAiProvider.parseResponse(Provider.DEEPSEEK, json);
+        var answer = Message.assistant(result);
+        var messages = List.of(
+                Message.user("first"),
+                Message.assistant("answer", "earlier_marker"),
+                Message.user("now"),
+                answer,
+                Message.tool(result.toolCalls().getFirst(), "{}"));
+        var req = new AiRequest("test", messages, List.of(tool("get_player_status")), false);
+        var settings = provider("deepseek", Map.of());
+        var wire = JsonParser.parseString(HttpAiProvider.buildBody(settings, req))
+                .getAsJsonObject()
+                .getAsJsonArray("messages");
+        assertEquals(
+                "  opaque_marker  ",
+                wire.get(4).getAsJsonObject().get("reasoning_content").getAsString());
+        assertEquals(
+                "earlier_marker",
+                wire.get(2).getAsJsonObject().get("reasoning_content").getAsString());
+        assertTrue(result.text().isBlank());
+        assertFalse(result.toString().contains("marker"));
+        assertFalse(req.toString().contains("marker"));
+        assertFalse(HttpAiProvider.buildBody(settings, new AiRequest("test", messages))
+                .contains("marker"));
+        assertNull(HttpAiProvider.parseResponse(Provider.OPENAI, json).reasoningContent());
+        for (String id : List.of("openai", "anthropic", "gemini", "qwen")) {
+            assertFalse(HttpAiProvider.buildBody(provider(id, Map.of()), req).contains("marker"), id);
+        }
+    }
+
+    @Test
+    void anthropicReceivesToolErrorsAsErrors() {
+        var call = new ToolCall("tool_1", "get_player_status", "{}", null);
+        var req = new AiRequest(
+                "test",
+                List.of(
+                        Message.user("now"),
+                        Message.assistant("", List.of(call), null),
+                        Message.tool(call, "ERROR: timed out")),
+                List.of(tool("get_player_status")),
+                false);
+        var wire = JsonParser.parseString(HttpAiProvider.buildBody(provider("anthropic", Map.of()), req))
+                .getAsJsonObject()
+                .getAsJsonArray("messages");
+        assertTrue(wire.get(2)
+                .getAsJsonObject()
+                .getAsJsonArray("content")
+                .get(0)
+                .getAsJsonObject()
+                .get("is_error")
+                .getAsBoolean());
+    }
+
+    @Test
     void semanticOutputBudgetIsSeparateFromChatAcrossAllWireFormats() {
         var semantic = new AiRequest("s", List.of(Message.user("evidence")), List.of(), true, 4096);
         var chat = new AiRequest("s", List.of(Message.user("chat")));

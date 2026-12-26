@@ -13,7 +13,6 @@ import cn.panda.pandagpt.vision.VisionController;
 import com.google.gson.Gson;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -80,8 +80,8 @@ public final class PerceptionController implements AutoCloseable {
         BossBar bar;
         Boolean insideBase;
 
-        State(PerceptionSettings settings) {
-            quiet = new QuietPolicy(settings.routinePerHalfHour(), settings.suggestionSeconds() * 1000L);
+        State(PerceptionSettings settings, Runnable ready) {
+            quiet = new QuietPolicy(settings.routinePerHalfHour(), settings.suggestionSeconds() * 1000L, ready);
         }
 
         Msg status() {
@@ -101,12 +101,14 @@ public final class PerceptionController implements AutoCloseable {
     private final RecipeKnowledge recipes;
     private final Clock clock;
     private final ObservationTimeline timeline;
+    private final ObservationTimeline crosshairs;
     private final Map<UUID, State> states = new LinkedHashMap<>();
     private final List<UUID> online = new ArrayList<>();
     private final Set<UUID> onlineSet = new HashSet<>();
     private VisionController vision;
     private long ticks;
     private int cursor;
+    private final java.util.LinkedHashSet<UUID> deliveries = new java.util.LinkedHashSet<>();
     private boolean closed;
 
     public PerceptionController(
@@ -126,6 +128,7 @@ public final class PerceptionController implements AutoCloseable {
         this.recipes = recipes;
         this.clock = clock;
         timeline = new ObservationTimeline(settings.maxPlayers());
+        crosshairs = new ObservationTimeline(settings.maxPlayers());
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             joined(player);
         }
@@ -142,7 +145,20 @@ public final class PerceptionController implements AutoCloseable {
 
     /** 每 5 tick 轮询一名玩家，即每秒最多检查四名玩家的背包与状态；观察任务共享视觉模块的世界读取预算。 */
     public void tick(TickBudget budget) {
-        if (closed || !settings.enabled() || ++ticks % TICK_INTERVAL != 0) {
+        if (closed || !settings.enabled()) return;
+        if (++ticks % TICK_INTERVAL != 0) {
+            // Service event-driven and deferred signals between sampling slots. No world survey here.
+            if (!deliveries.isEmpty() && budget.background() && budget.available()) {
+                UUID id = deliveries.removeFirst();
+                State waiting = states.get(id);
+                if (waiting == null || waiting.quiet.pending() == null) return;
+                Player p = plugin.getServer().getPlayer(id);
+                if (p == null || !p.isOnline() || !p.hasPermission("pandagpt.use")) {
+                    waiting.quiet.clear();
+                    return;
+                }
+                deliver(p, waiting, clock.millis(), plugin.service().busy(id));
+            }
             return;
         }
         if (!budget.background() || !budget.available() || online.isEmpty()) {
@@ -182,21 +198,31 @@ public final class PerceptionController implements AutoCloseable {
             updateGoal(player, s, now, budget::available);
         }
         if (settings.proactive()) {
-            var candidate = s.quiet.poll(
-                    now, s.mode == AssistMode.QUIET, now < s.busyUntil || waiting, c -> valid(player, s, c, now));
-            if (candidate != null) {
-                s.latestSuggestion = candidate.text();
-                if (candidate.urgent()) {
-                    // 紧急风险需要立即显示，来不及等模型回答。
-                    player.sendActionBar(Component.text(Lang.text(player, candidate.text()), NamedTextColor.YELLOW));
-                } else {
-                    // 普通信号只提交证据，由 AI 最终决定是否开口；失败时保持安静。
-                    plugin.service().proactive(player, candidate);
-                }
-            }
+            // 先生成再取出，避免在线人数多时再次轮询已超过候选有效期。
             vitals(player, s, now);
             nightfall(player, s, now);
+            deliver(player, s, now, waiting);
         }
+    }
+
+    private void deliver(Player player, State s, long now, boolean waiting) {
+        UUID id = player.getUniqueId();
+        deliveries.remove(id);
+        if (s.quiet.pending() == null) return;
+        var candidate = s.quiet.reserve(
+                now, s.mode == AssistMode.QUIET, now < s.busyUntil || waiting, c -> valid(player, s, c, now));
+        if (candidate != null) {
+            s.latestSuggestion = candidate.text();
+            if (candidate.urgent()) {
+                // 紧急风险需要立即显示，来不及等模型回答。
+                player.sendActionBar(Component.text(Lang.text(player, candidate.text()), NamedTextColor.YELLOW));
+                s.quiet.markDelivered(candidate, now);
+            } else {
+                // 普通信号只提交证据，由 AI 最终决定是否开口；失败时保持安静。
+                plugin.service().proactive(player, candidate, s.quiet);
+            }
+        }
+        if (s.quiet.pending() != null) deliveries.add(id);
     }
 
     // 生命或饥饿值偏低时提出候选；同一事实半小时内只提醒一次。
@@ -242,7 +268,9 @@ public final class PerceptionController implements AutoCloseable {
             if (states.size() >= settings.maxPlayers()) {
                 return null;
             }
-            s = new State(settings);
+            s = new State(settings, () -> {
+                if (!closed && states.containsKey(id)) deliveries.add(id);
+            });
             states.put(id, s);
         }
         if (s.loaded) {
@@ -491,11 +519,20 @@ public final class PerceptionController implements AutoCloseable {
                 && (s.progress == null || !s.progress.ingredientsReady())) {
             return false;
         }
-        if (c.kind() == QuietPolicy.Kind.VITALS && player.getHealth() > 6 && player.getFoodLevel() > 6) {
-            return false;
+        if (c.kind() == QuietPolicy.Kind.VITALS) {
+            if (c.key().equals("vitals:health") ? player.getHealth() > 6 : player.getFoodLevel() > 6) return false;
         }
-        if (c.kind() == QuietPolicy.Kind.NIGHTFALL && player.getWorld().getTime() < 12500) {
-            return false;
+        if (c.kind() == QuietPolicy.Kind.NIGHTFALL) {
+            long time = player.getWorld().getTime();
+            var home = base(player, c.world());
+            var location = player.getLocation();
+            if (time < 12500
+                    || time > 13500
+                    || home == null
+                    || Math.hypot(
+                                    location.getX() - home.position().x(),
+                                    location.getZ() - home.position().z())
+                            <= 96) return false;
         }
         if (c.kind() == QuietPolicy.Kind.DEPARTURE) {
             ItemStack[] stock = player.getInventory().getContents();
@@ -516,6 +553,8 @@ public final class PerceptionController implements AutoCloseable {
             }
         }
         if (c.anchor() != null) {
+            if (!player.hasPermission("pandagpt.vision")
+                    || !plugin.settings().vision().enabled()) return false;
             Observation o = latest(player);
             if (o == null) {
                 return false;
@@ -541,6 +580,20 @@ public final class PerceptionController implements AutoCloseable {
                 player.getUniqueId(), player.getWorld().getUID(), clock.millis(), settings.sceneTtlSeconds() * 1000L);
     }
 
+    /** 准星只包含一个采样点，不能用它覆盖场景观察或生成主动事件。 */
+    public void acceptTarget(Player player, Observation observation) {
+        if (!intentsAvailable()) return;
+        crosshairs.accept(player.getUniqueId(), observation);
+    }
+
+    private Observation capture(Player player, String captureId) {
+        Observation target = crosshairs.get(
+                player.getUniqueId(), player.getWorld().getUID(), clock.millis(), settings.sceneTtlSeconds() * 1000L);
+        if (target != null && target.captureId().toString().equals(captureId)) return target;
+        Observation scene = latest(player);
+        return scene != null && scene.captureId().toString().equals(captureId) ? scene : null;
+    }
+
     public String context(Player player) {
         return context(player, true);
     }
@@ -552,10 +605,11 @@ public final class PerceptionController implements AutoCloseable {
         }
         long now = clock.millis();
         State s = state(player);
-        Observation o = latest(player);
+        boolean allowed = plugin.settings().vision().enabled() && player.hasPermission("pandagpt.vision");
+        Observation o = allowed && scene ? latest(player) : null;
         Msg status = s == null ? null : s.status();
         String text = memory.context(player.getUniqueId(), player.getWorld().getUID(), now) + "\n"
-                + timeline.context(player.getUniqueId())
+                + (allowed ? timeline.context(player.getUniqueId()) : "")
                 + (s == null
                         ? ""
                         : "\nAssistance mode=" + s.mode.id + "; explicit goal=" + s.goal + "; progress="
@@ -567,7 +621,11 @@ public final class PerceptionController implements AutoCloseable {
     }
 
     private boolean validView(Player player, Observation o) {
-        if (!player.isOnline() || !player.hasPermission("pandagpt.vision") || latest(player) != o) {
+        if (!player.isOnline()
+                || !player.hasPermission("pandagpt.use")
+                || !player.hasPermission("pandagpt.vision")
+                || !plugin.settings().vision().enabled()
+                || capture(player, o.captureId().toString()) != o) {
             return false;
         }
         var eye = player.getEyeLocation();
@@ -585,9 +643,16 @@ public final class PerceptionController implements AutoCloseable {
      * @return 给模型看的英文结果
      */
     public String focusLatest(Player player, int id) {
-        Observation o = latest(player);
+        return focus(player, latest(player), id);
+    }
+
+    public String focus(Player player, String captureId, int id) {
+        return focus(player, capture(player, captureId), id);
+    }
+
+    private String focus(Player player, Observation o, int id) {
         if (o == null) {
-            return "ERROR: no recent observation; call look first.";
+            return "ERROR: capture unavailable. Recheck the crosshair or request a fresh scene.";
         }
         var object = o.surfaces().get(id);
         if (object == null) {
@@ -612,16 +677,21 @@ public final class PerceptionController implements AutoCloseable {
             vision.mark(player, object, o);
         }
         return "Verified #" + id + " " + object.material() + " at " + pos + ", distance "
-                + Math.round(object.distance() * 10) / 10.0 + " blocks, state " + state
-                + (marked ? "; outline highlighted with private particles." : "; no particle permission.");
+                + Math.round(object.distance() * 10) / 10.0 + " blocks, state " + state + ", capture=" + o.captureId()
+                + (marked
+                        ? "; private outline requested, subject to visibility and particle limits."
+                        : "; no particle permission.");
     }
 
     /** 最近一次环境观察与变化，供 Agent 回忆周围情况。 */
     public String recall(Player player) {
+        if (!player.hasPermission("pandagpt.vision")
+                || !plugin.settings().vision().enabled())
+            return "ERROR: Visual observation is unavailable to this player. Ask them to describe the object.";
         Observation o = latest(player);
         String changes = timeline.context(player.getUniqueId());
         if (o == null) {
-            return "No recent observation is available. Use look to capture the current view."
+            return "No recent observation is available. Use inspect_target for the crosshair or look for a scene."
                     + (changes.isEmpty() ? "" : "\n" + changes);
         }
         long age = Math.max(0, (clock.millis() - o.time()) / 1000);
@@ -797,46 +867,59 @@ public final class PerceptionController implements AutoCloseable {
         return Msg.of(quiet ? "intent.quiet" : "intent.assist");
     }
 
-    /**
-     * 记住一个地点。
-     *
-     * @param lookingAt 当前视角仍然有效时，记录最接近画面中心的观察对象，否则记录脚下位置
-     * @param home 记为玩家的家；家总是记录脚下位置，并替换此前的家
-     */
-    public Msg rememberPlace(Player player, String name, boolean lookingAt, boolean home) {
+    public CompletableFuture<Msg> rememberPlace(Player player, String name, boolean lookingAt, boolean home) {
+        return rememberPlace(player, name, lookingAt, home, "", 0);
+    }
+
+    /** 视线目标必须绑定观察和区域，目标失效绝不改记脚下。所有 Bukkit 校验均在提交 I/O 前进行。 */
+    public CompletableFuture<Msg> rememberPlace(
+            Player player, String name, boolean lookingAt, boolean home, String captureId, int regionId) {
         Msg error = unavailable(player);
-        if (error != null) {
-            return error;
-        }
+        if (error != null) return CompletableFuture.completedFuture(error);
         if (name.isBlank() || name.length() > 64) {
-            return Msg.of("memory.name_too_long");
+            return CompletableFuture.completedFuture(Msg.of("memory.name_too_long"));
         }
-        Observation o = latest(player);
-        SceneObjects.Surface target = o == null || !lookingAt || home
-                ? null
-                : o.surfaces().objects().stream()
-                        .min(Comparator.comparingDouble(a -> Math.hypot(a.screenX() - .5, a.screenY() - .5)))
-                        .orElse(null);
-        var l = player.getLocation();
-        boolean useTarget = target != null && validView(player, o);
-        SceneObjects.Pos pos = useTarget
-                ? target.blocks().getFirst()
-                : new SceneObjects.Pos(l.getBlockX(), l.getBlockY(), l.getBlockZ());
+        SceneObjects.Pos pos;
+        String state;
+        if (lookingAt) {
+            if (!player.hasPermission("pandagpt.vision")
+                    || !plugin.settings().vision().enabled())
+                return CompletableFuture.completedFuture(Msg.of("vision.no_permission"));
+            Observation o = capture(player, captureId);
+            SceneObjects.Surface target = o == null ? null : o.surfaces().get(regionId);
+            if (target == null || !validView(player, o)) {
+                return CompletableFuture.completedFuture(Msg.of("vision.view_changed"));
+            }
+            pos = target.blocks().getFirst();
+            var world = player.getWorld();
+            if (!player.getSentChunkKeys().contains(BlockRaycaster.chunkKey(pos.x() >> 4, pos.z() >> 4))
+                    || !world.isChunkLoaded(pos.x() >> 4, pos.z() >> 4)
+                    || !world.getBlockAt(pos.x(), pos.y(), pos.z())
+                            .getBlockData()
+                            .getAsString()
+                            .equals(target.state())) {
+                return CompletableFuture.completedFuture(Msg.of("vision.region_changed"));
+            }
+            state = target.state();
+        } else {
+            var l = player.getLocation();
+            pos = new SceneObjects.Pos(l.getBlockX(), l.getBlockY(), l.getBlockZ());
+            state = "player_marked_location";
+        }
         long now = clock.millis();
-        boolean accepted = memory.remember(
-                player.getUniqueId(),
-                new SpatialMemory.Landmark(
-                        name,
-                        player.getWorld().getUID(),
-                        pos,
-                        useTarget ? target.state() : "player_marked_location",
-                        home ? SpatialMemory.HOME_SOURCE : SpatialMemory.EXPLICIT_SOURCE,
-                        now,
-                        now));
-        if (!accepted) {
-            return Msg.of("memory.queue_unavailable");
-        }
-        return home ? Msg.of("intent.remembered_home", pos) : Msg.of("intent.remembered", name, pos);
+        return memory.persistLandmark(
+                        player.getUniqueId(),
+                        new SpatialMemory.Landmark(
+                                name,
+                                player.getWorld().getUID(),
+                                pos,
+                                state,
+                                home ? SpatialMemory.HOME_SOURCE : SpatialMemory.EXPLICIT_SOURCE,
+                                now,
+                                now))
+                .thenApply(saved -> !saved
+                        ? Msg.of("memory.place_failed")
+                        : home ? Msg.of("intent.remembered_home", pos) : Msg.of("intent.remembered", name, pos));
     }
 
     /** 按名称忘记当前世界的地点，忽略大小写。 */
@@ -1011,6 +1094,7 @@ public final class PerceptionController implements AutoCloseable {
     /** 某坐标发生变化：使相关观察、地点与进行中的采样失效。 */
     public void changed(UUID world, SceneObjects.Pos pos) {
         timeline.invalidate(world, pos);
+        crosshairs.invalidate(world, pos);
         memory.invalidate(world, pos);
         if (vision != null) {
             vision.changed(world, pos);
@@ -1031,16 +1115,20 @@ public final class PerceptionController implements AutoCloseable {
     }
 
     private void forget(Player player) {
+        deliveries.remove(player.getUniqueId());
         State s = states.remove(player.getUniqueId());
         if (s != null) {
             hide(player, s);
         }
         memory.release(player.getUniqueId());
         timeline.remove(player.getUniqueId());
+        crosshairs.remove(player.getUniqueId());
     }
 
     public void clearTransient() {
+        deliveries.clear();
         timeline.clear();
+        crosshairs.clear();
         states.values().forEach(s -> s.quiet.clear());
     }
 
@@ -1057,7 +1145,17 @@ public final class PerceptionController implements AutoCloseable {
 
     public String status() {
         return "perception=" + settings.enabled() + ", tracked=" + states.size() + ", proactive="
-                + settings.proactive();
+                + settings.proactive() + ", signals_queued=" + deliveries.size()
+                + ", expired="
+                + states.values().stream().mapToLong(s -> s.quiet.expired()).sum()
+                + ", evaluated="
+                + states.values().stream().mapToLong(s -> s.quiet.evaluated()).sum()
+                + ", deferred="
+                + states.values().stream().mapToLong(s -> s.quiet.deferred()).sum()
+                + ", silent="
+                + states.values().stream().mapToLong(s -> s.quiet.silentCount()).sum()
+                + ", sent="
+                + states.values().stream().mapToLong(s -> s.quiet.sent()).sum();
     }
 
     @Override
@@ -1070,6 +1168,8 @@ public final class PerceptionController implements AutoCloseable {
             }
         }
         states.clear();
+        deliveries.clear();
         timeline.clear();
+        crosshairs.clear();
     }
 }

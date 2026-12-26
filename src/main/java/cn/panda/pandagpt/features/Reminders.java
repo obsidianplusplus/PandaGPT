@@ -2,6 +2,7 @@ package cn.panda.pandagpt.features;
 
 import cn.panda.pandagpt.i18n.Lang;
 import cn.panda.pandagpt.i18n.Lang.Prefix;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,26 +31,56 @@ public final class Reminders {
                 case "sunset" -> SUNSET;
                 case "night" -> NIGHT;
                 case "sunrise" -> SUNRISE;
-                default -> TIME;
+                case "minutes" -> TIME;
+                default -> null;
             };
         }
     }
 
     /** 一条提醒。 */
-    public record Reminder(int id, String text, Trigger trigger, long due, long created) {}
+    public record Reminder(int id, String text, Trigger trigger, long due, long created, UUID requestKey) {}
+
+    public record Scheduled(Reminder reminder, boolean created) {}
+
+    private static final long RETRY_WINDOW_MILLIS = 120_000;
 
     private final Map<UUID, List<Reminder>> reminders = new HashMap<>();
     private int nextId = 1;
 
     /** @return 新提醒的编号；超出上限时返回 -1 */
     public int add(UUID player, String text, Trigger trigger, long due, long now, int limit) {
+        Scheduled result = schedule(player, text, trigger, due, now, limit, "", false);
+        return result == null ? -1 : result.reminder().id();
+    }
+
+    /** Reuse a pending reminder on retries without moving its original deadline. Keep no raw chat. */
+    public Scheduled schedule(
+            UUID player,
+            String text,
+            Trigger trigger,
+            long due,
+            long now,
+            int limit,
+            String request,
+            boolean additional) {
+        if (trigger == null || text == null || text.isBlank() || limit <= 0) return null;
+        UUID key = request == null || request.isBlank()
+                ? null
+                : UUID.nameUUIDFromBytes(request.strip().getBytes(StandardCharsets.UTF_8));
         List<Reminder> list = reminders.computeIfAbsent(player, k -> new ArrayList<>());
-        if (list.size() >= limit) {
-            return -1;
+        for (Reminder current : list.reversed()) {
+            long age = now - current.created();
+            if (age < 0 || age > RETRY_WINDOW_MILLIS || trigger != current.trigger()) continue;
+            if (trigger == Trigger.TIME && due - now != current.due() - current.created()) continue;
+            if ((key != null && key.equals(current.requestKey()))
+                    || (!additional && text.equalsIgnoreCase(current.text()))) {
+                return new Scheduled(current, false);
+            }
         }
-        Reminder reminder = new Reminder(nextId++, text, trigger, due, now);
+        if (list.size() >= limit) return null;
+        Reminder reminder = new Reminder(nextId++, text, trigger, due, now, key);
         list.add(reminder);
-        return reminder.id();
+        return new Scheduled(reminder, true);
     }
 
     public List<Reminder> list(UUID player) {

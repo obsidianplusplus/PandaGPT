@@ -206,6 +206,34 @@ class GameMemoryTest {
     }
 
     @Test
+    void paraphrasesAndLongQuestionsRecallTheOriginalEvidenceWithinScope() {
+        var world = UUID.randomUUID();
+        var personal = event(GameMemory.Kind.FACT, "建筑风格", "我不喜欢现代建筑，只有主城用中式", null, 4);
+        var elsewhere = event(GameMemory.Kind.FACT, "建筑风格", "其他世界喜欢现代建筑", UUID.randomUUID(), 5);
+        var state = GameMemory.distill(List.of(personal, elsewhere));
+        for (String query :
+                List.of("我偏爱哪种房子造型？", "what style of house do I like?", "稍微想一想。".repeat(45) + "我喜欢什么建筑风格？")) {
+            var result = GameMemory.recall(state, query, world, null, false, false, true, 6, 10);
+            assertEquals(1, result.matches().size(), query);
+            assertEquals(personal, result.matches().getFirst().evidence());
+        }
+        assertTrue(GameMemory.recall(state, "我的矿洞在哪", world, null, false, false, true, 6, 10)
+                .matches()
+                .isEmpty());
+    }
+
+    @Test
+    void evidenceIdIsExactAndNeverFallsBackToTokenOverlap() {
+        var original = event(GameMemory.Kind.FACT, "风格", "我喜欢中式", null, 2);
+        var id = original.id().toString();
+        var forged = event(GameMemory.Kind.FACT, "记录", id + " 是另一条记录", null, 3);
+        var state = GameMemory.distill(List.of(original, forged));
+        var recall = GameMemory.recall(state, id, null, null, false, false, true, 6, 10);
+        assertEquals(1, recall.matches().size());
+        assertEquals(original, recall.matches().getFirst().evidence());
+    }
+
+    @Test
     void duplicateNotesAndLongCommonPrefixesCannotCorruptOrHideOtherMemories() {
         String prefix = "中".repeat(64);
         var first = new SpatialMemory.Note(prefix + "钻石", "fact", 1);

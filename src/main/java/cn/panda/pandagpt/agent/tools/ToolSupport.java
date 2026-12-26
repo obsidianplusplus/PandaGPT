@@ -34,8 +34,12 @@ final class ToolSupport {
 
     /** 把感知模块返回的本地化结果渲染为英文交给模型；模型会用玩家的语言转述。 */
     static ToolResult result(Msg message) {
+        return result(message, "");
+    }
+
+    static ToolResult result(Msg message, String reference) {
         String text = message.render("en_US");
-        return SUCCESS.contains(message.key()) ? ToolResult.ok(text) : ToolResult.error(text);
+        return SUCCESS.contains(message.key()) ? ToolResult.committed(text, reference) : ToolResult.error(text);
     }
 
     static Msg activity(String name) {

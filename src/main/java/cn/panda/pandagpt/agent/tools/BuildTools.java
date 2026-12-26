@@ -74,14 +74,21 @@ public final class BuildTools {
                                             features.settings().previewMaxBlocks(),
                                             features.clock().millis()
                                                     + features.settings().previewSeconds() * 1000L);
-                            return ToolResult.ok("Preview shown: " + result.shown() + " blocks"
-                                    + (result.skipped() > 0 ? ", " + result.skipped() + " outside loaded area" : "")
-                                    + (result.truncated() ? ", TRUNCATED at the configured block limit" : "")
-                                    + ". Materials needed: " + result.needed()
-                                    + ". Missing from inventory: "
-                                    + (result.missing().isEmpty() ? "nothing" : result.missing())
-                                    + ". It disappears after "
-                                    + features.settings().previewSeconds() + " seconds.");
+                            if (result.shown() == 0)
+                                return ToolResult.error(
+                                        "No blocks could be previewed. Try a smaller design in a loaded area.");
+                            return ToolResult.committed(
+                                    "Preview shown: " + result.shown() + " blocks"
+                                            + (result.skipped() > 0
+                                                    ? ", " + result.skipped() + " outside loaded area"
+                                                    : "")
+                                            + (result.truncated() ? ", TRUNCATED at the configured block limit" : "")
+                                            + ". Materials needed: " + result.needed()
+                                            + ". Missing from inventory: "
+                                            + (result.missing().isEmpty() ? "nothing" : result.missing())
+                                            + ". It disappears after "
+                                            + features.settings().previewSeconds() + " seconds.",
+                                    String.valueOf(result.shown()));
                         }),
                 AgentTool.of(
                         "clear_preview",
@@ -89,10 +96,9 @@ public final class BuildTools {
                         object(),
                         p -> plugin.features() != null,
                         null,
-                        (context, args) -> ToolResult.ok(
-                                plugin.features().preview().clear(context.player())
-                                        ? "Preview cleared."
-                                        : "There was no preview.")));
+                        (context, args) -> plugin.features().preview().clear(context.player())
+                                ? ToolResult.committed("Preview cleared.", "")
+                                : ToolResult.ok("There was no preview.")));
     }
 
     static List<GhostPreview.Part> parts(JsonArray array) {

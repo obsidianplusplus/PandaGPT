@@ -48,9 +48,11 @@ Data goes **only to the model provider the server owner configured**. Tell your 
 - The HTTP client never follows redirects; proxy credentials are only sent to the configured proxy host;
 - Official textures come only from Mojang's HTTPS hosts with SHA-1 and size checks, and **classes in the client JAR are never loaded**.
 
+During `panda chat mode`, regular chat goes to Panda for 60 seconds or until `exit chat`. With history enabled, candidate details may accompany an earlier reply for up to 120 seconds, subject to world, permissions and history limits. DeepSeek protocol fields are replayed as required, without appearing in player messages or conversation logs.
+
 ## Logging
 
-- By default only UUIDs and events are logged, **never conversation content**;
+- Default logs include temporary player tags, request IDs, tool names, states, durations and counts. They omit raw conversations, tool arguments and results;
 - `panda.logging.conversations: true` enables logging of raw questions and answers;
 - Logs are UTF-8 and rotate by size.
 
@@ -58,7 +60,7 @@ Deaths and advancements are saved as game memories. Explicitly saved player mess
 
 ## Working-task lifecycle
 
-The runtime isolates players by UUID and keeps the original request and plan in session working state, not `memory/<UUID>.json`. A new question cancels the older background turn and pending check. Quiet mode, logout, session clearing, expiry, capacity eviction and reloads stop the corresponding background work. Delivery rechecks permissions, snapshots and signal validity.
+The runtime isolates players by UUID and keeps the original request and plan in session working state, not `memory/<UUID>.json`. A new question interrupts a running background reply and leaves future plan checks in place. Quiet mode, logout, session clearing, expiry, capacity eviction and reloads stop the corresponding background work. Delivery rechecks permissions, snapshots and signal validity.
 
 Temporary local state is separate from persistent game memory, but context still goes to the model provider; this says nothing about that provider's retention policy. If conversation logging is enabled, the original task request or answer may also appear in logs. See [Agent Runtime](Agent-Runtime.md) for controls and cost.
 

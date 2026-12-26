@@ -14,7 +14,7 @@
 1. The trigger must be at the **start**: `panda hi` ✅, `hi panda` ❌;
 2. Check the player has `pandagpt.use`;
 3. Run `/pandaadmin status` and confirm the provider has a key;
-4. They may be on cooldown (5 seconds by default) or have a turn still running;
+4. One follow-up can be queued while busy or cooling down (one second for new installs). Check whether that slot is occupied;
 5. Another plugin (mute or chat formatting) may have cancelled the chat event.
 
 </details>
@@ -91,7 +91,7 @@ The old service keeps running, and chat and console explain which setting is wro
 <details>
 <summary><b>Why did AI create a plan without following up later?</b></summary>
 
-A plan is not a scheduled check. The model must call `schedule_follow_up`, with a default minimum delay of 60 seconds. `state_change` also needs a current snapshot different from the scheduling snapshot. New questions, quiet mode, logout, session expiry, reload, an exhausted allowance or invalid conditions can cancel checks; AI may also choose silence. Use reminders for punctual alerts. See [runtime troubleshooting](Agent-Runtime.md#troubleshooting-missing-follow-ups).
+A plan is not a scheduled check. The model must call `schedule_follow_up`, with a default minimum delay of 60 seconds. `state_change` also needs a current snapshot different from the scheduling snapshot. Explicit cancellation, plan replacement, quiet mode, logout, session expiry, reload, an exhausted allowance or invalid conditions can cancel checks; AI may also choose silence. Use reminders for punctual alerts. See [runtime troubleshooting](Agent-Runtime.md#troubleshooting-missing-follow-ups).
 
 </details>
 

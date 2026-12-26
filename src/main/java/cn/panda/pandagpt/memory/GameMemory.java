@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * 玩家需要时找回正确的那件事：原始证据、检索索引、语义摘要与经历关系分层保存。
@@ -329,7 +331,8 @@ public final class GameMemory {
             boolean distilled,
             int limit,
             long now) {
-        if (query == null || query.isBlank() || query.length() > 200) {
+        // Automatic context comes from a full chat message. Limit the search terms, not the player's sentence.
+        if (query == null || query.isBlank() || query.length() > 16_384) {
             return new Recall("invalid_query", List.of());
         }
         Map<UUID, Card> cards = new LinkedHashMap<>();
@@ -339,9 +342,9 @@ public final class GameMemory {
         Map<UUID, Meaning> meanings = new LinkedHashMap<>();
         if (distilled) state.meanings().forEach(m -> meanings.put(m.evidence(), m));
         List<Hit> hits = new ArrayList<>();
-        String needle = normalize(query);
-        Set<String> tokens = tokens(needle);
+        Search search = Search.from(query);
         for (Event event : state.events()) {
+            if (search.byId() && !event.id().toString().equals(search.needle())) continue;
             if (kind != null && event.kind() != kind) {
                 continue;
             }
@@ -366,11 +369,17 @@ public final class GameMemory {
                             .anyMatch(id -> state.events().stream()
                                     .filter(e -> e.id().equals(id))
                                     .anyMatch(e -> !usable(e, latest, now)))) meaning = null;
-            double score = event.id().toString().equals(needle) ? 4 : relevance(needle, tokens, event);
+            double score = search.byId()
+                    ? 4
+                    : search.score(event.topic() + " " + event.text() + " " + String.join(" ", event.cues()));
+            if (!search.byId()
+                    && event.topic().length() >= 2
+                    && containsTerm(search.needle(), normalize(event.topic()))) {
+                // An explicit subject inside a longer question should survive a low whole-sentence overlap.
+                score = Math.max(score, 1.5);
+            }
             if (meaning != null) {
-                score = Math.max(
-                        score,
-                        relevance(needle, tokens, meaning.summary() + " " + String.join(" ", meaning.cues())) * .9);
+                score = Math.max(score, search.score(meaning.summary() + " " + String.join(" ", meaning.cues())) * .9);
             }
             if (score <= 0) {
                 continue;
@@ -393,8 +402,7 @@ public final class GameMemory {
         Set<UUID> roots = new HashSet<>();
         matches.forEach(h -> roots.add(h.evidence().id()));
         List<Relation> links = new ArrayList<>();
-        if (distilled
-                && state.events().stream().noneMatch(e -> e.id().toString().equals(needle))) {
+        if (distilled && !search.byId()) {
             for (Relation relation : state.relations()) {
                 if (!roots.contains(relation.from()) && !roots.contains(relation.to())) continue;
                 Event from = state.events().stream()
@@ -460,23 +468,57 @@ public final class GameMemory {
         return value.toLowerCase(Locale.ROOT).strip();
     }
 
-    /** 英文词与中文二元词组检索；最近时间只打破同分，不能令无关记忆进入结果。 */
-    private static double relevance(String needle, Set<String> tokens, Event event) {
-        return relevance(needle, tokens, event.topic() + " " + event.text() + " " + String.join(" ", event.cues()));
-    }
+    // Synonyms are query hints only. Never rewrite the stored evidence, including negations,
+    // or use a synonym to match an evidence ID, update a topic, authorize deletion or cross worlds.
+    private static final List<List<String>> ALIASES = List.of(
+            List.of("下界", "地狱", "地獄", "nether"),
+            List.of("末地", "终界", "終界", "the end"),
+            List.of("矿洞", "矿井", "礦洞", "矿坑", "mineshaft", "mine"),
+            List.of("建筑", "建築", "房子", "房屋", "盖房", "建房", "building", "architecture", "house"),
+            List.of("风格", "風格", "造型", "样式", "style", "design"),
+            List.of("死亡", "死因", "死了", "死的", "阵亡", "挂了", "死在", "death", "died"),
+            List.of("掉落", "遗物", "掉的东西", "drops", "dropped"),
+            List.of("计划", "打算", "待办", "計畫", "plan", "plans", "todo"),
+            List.of("教训", "经验教训", "注意事项", "lesson", "lessons"),
+            List.of("钻石", "鑽石", "diamond", "diamonds"),
+            List.of("箱子", "木箱", "储物箱", "chest", "chests"),
+            List.of("岩浆", "熔岩", "岩漿", "lava"));
+    private static final Pattern EVIDENCE_ID = Pattern.compile("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+    private static final Set<String> FILLERS = Set.of(
+            "上次", "之前", "刚才", "记得", "记住", "什么", "怎么", "那个", "哪个", "帮我", "我在", "我要", "我的", "the", "my", "me", "where",
+            "what", "was", "is", "did", "i", "last", "how", "again", "remind", "please");
 
-    private static double relevance(String needle, Set<String> tokens, String text) {
-        String content = normalize(text);
-        if (containsTerm(content, needle)) {
-            return 3 + (double) needle.length() / Math.max(1, content.length());
+    private record Search(String needle, boolean byId, Set<String> terms, List<List<String>> groups) {
+        static Search from(String query) {
+            String needle = normalize(query);
+            if (EVIDENCE_ID.matcher(needle).matches()) return new Search(needle, true, Set.of(), List.of());
+            List<List<String>> groups =
+                    ALIASES.stream().filter(group -> containsAny(needle, group)).toList();
+            String sample = needle.length() <= 200
+                    ? needle
+                    : needle.substring(0, 100) + " " + needle.substring(needle.length() - 100);
+            return new Search(needle, false, tokens(sample), groups);
         }
-        long matched =
-                tokens.stream().filter(token -> containsTerm(content, token)).count();
-        if (matched == 0) {
-            return 0;
+
+        private static boolean containsAny(String content, List<String> group) {
+            for (String word : group) if (containsTerm(content, word)) return true;
+            return false;
         }
-        double coverage = (double) matched / Math.max(1, tokens.size());
-        return coverage < .2 ? 0 : coverage;
+
+        double score(String text) {
+            if (byId) return 0;
+            String content = normalize(text);
+            if (containsTerm(content, needle)) return 3 + (double) needle.length() / content.length();
+            int matched = 0;
+            for (String term : terms) if (containsTerm(content, term)) matched++;
+            double coverage = (double) matched / Math.max(1, terms.size());
+            double literal = coverage >= .2 ? coverage : 0;
+            int concepts = 0;
+            for (var group : groups) if (containsAny(content, group)) concepts++;
+            if (concepts == 0) return literal;
+            double overlap = (double) concepts / groups.size();
+            return Math.max(literal, overlap * .8 + Math.min(.4, literal));
+        }
     }
 
     private static boolean containsTerm(String content, String term) {
@@ -494,20 +536,23 @@ public final class GameMemory {
     }
 
     private static Set<String> tokens(String text) {
-        Set<String> result = new HashSet<>();
+        Set<String> result = new LinkedHashSet<>();
         for (String part : text.split("[^\\p{L}\\p{N}_]+")) {
             if (part.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN)) {
                 int[] chars = part.codePoints().toArray();
                 for (int i = 0; i + 1 < chars.length; i++) {
                     result.add(new String(chars, i, 2));
                 }
-            } else if (part.length() > 1
-                    && !Set.of("the", "my", "me", "where", "what", "was", "is", "did", "i")
-                            .contains(part)) {
+            } else if (part.length() > 1) {
                 result.add(part);
             }
         }
-        return result;
+        result.removeAll(FILLERS);
+        if (result.size() <= 24) return result;
+        List<String> ordered = List.copyOf(result);
+        Set<String> sample = new LinkedHashSet<>(ordered.subList(0, 12));
+        sample.addAll(ordered.subList(ordered.size() - 12, ordered.size()));
+        return sample;
     }
 
     public static boolean valid(State state) {

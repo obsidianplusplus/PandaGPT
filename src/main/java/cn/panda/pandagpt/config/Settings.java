@@ -6,6 +6,7 @@ import cn.panda.pandagpt.perception.PerceptionSettings;
 import cn.panda.pandagpt.vision.VisionSettings;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ public record Settings(
         boolean visionInput,
         String personality,
         String trigger,
+        List<String> aliases,
         boolean cancelChat,
         long cooldownMillis,
         int historyRounds,
@@ -123,8 +125,14 @@ public record Settings(
                 c.getBoolean(section + "vision", provider.defaultVision()),
                 text(c, "panda.personality", "You are Panda, a Minecraft assistant."),
                 trigger,
+                c.getStringList("panda.trigger_aliases").stream()
+                        .map(String::strip)
+                        .filter(a -> a.matches("[\\p{L}\\p{N}_-]{1,32}"))
+                        .distinct()
+                        .limit(12)
+                        .toList(),
                 c.getBoolean("panda.cancel_chat_message", true),
-                number(c, "panda.cooldown", 5000, 0, 3600000),
+                number(c, "panda.cooldown", 1000, 0, 3600000),
                 number(c, "panda.history_rounds", 5, 0, 50),
                 number(c, "panda.max_sessions", 1000, 1, 100000),
                 seconds(c, "panda.session_ttl_seconds", 1800, 10, 86400),

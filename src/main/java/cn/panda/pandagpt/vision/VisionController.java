@@ -69,6 +69,7 @@ public final class VisionController implements AutoCloseable {
         final CompletableFuture<Capture> result;
         final boolean debug;
         final boolean ambient;
+        final boolean crosshair;
         final SpatialSurvey survey;
         final List<RaySample> samples = new ArrayList<>();
         // 已命中的方块坐标；只有这些坐标变化才会使已采样数据过期。
@@ -88,6 +89,7 @@ public final class VisionController implements AutoCloseable {
                 long now,
                 boolean debug,
                 boolean ambient,
+                boolean crosshair,
                 PerceptionSettings perception) {
             this.player = player.getUniqueId();
             this.world = player.getWorld();
@@ -100,9 +102,10 @@ public final class VisionController implements AutoCloseable {
             this.result = ambient ? null : new CompletableFuture<>();
             this.debug = debug;
             this.ambient = ambient;
+            this.crosshair = crosshair;
             raycaster = new BlockRaycaster(world, player.getSentChunkKeys());
             var feet = player.getLocation();
-            survey = perception == null || !perception.enabled()
+            survey = crosshair || perception == null || !perception.enabled()
                     ? null
                     : new SpatialSurvey(
                             world,
@@ -138,6 +141,7 @@ public final class VisionController implements AutoCloseable {
     private final Clock clock;
     private final Map<UUID, Job> jobs = new LinkedHashMap<>();
     private final Map<UUID, Long> lastStarted = new HashMap<>();
+    private final Map<UUID, Long> movementRetry = new HashMap<>();
     private final ThreadPoolExecutor renderer;
     private final TextureLibrary textures;
     private final boolean ownsTextures;
@@ -241,7 +245,16 @@ public final class VisionController implements AutoCloseable {
      */
     public CompletableFuture<Capture> look(Player player, boolean showHits) {
         try {
-            return start(player, showHits, false).result;
+            return start(player, showHits, false, false).result;
+        } catch (LocalizedIOException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
+    /** 单条准星射线与完整观察共享 tick 预算和并发上限，不需要纹理资源，不写入图片。 */
+    public CompletableFuture<Capture> inspectTarget(Player player) {
+        try {
+            return start(player, false, false, true).result;
         } catch (LocalizedIOException e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -255,21 +268,21 @@ public final class VisionController implements AutoCloseable {
     /** 安排一次安静的环境观察：低分辨率、不读取纹理、不写文件、不调用模型。 */
     public boolean observe(Player player) {
         try {
-            start(player, false, true);
+            start(player, false, true, false);
             return true;
         } catch (LocalizedIOException e) {
             return false;
         }
     }
 
-    private Job start(Player player, boolean debug, boolean ambient) throws LocalizedIOException {
+    private Job start(Player player, boolean debug, boolean ambient, boolean crosshair) throws LocalizedIOException {
         if (closed || !player.isOnline()) {
             throw new LocalizedIOException("vision.cancelled");
         }
         if (!settings.enabled()) {
             throw new LocalizedIOException("vision.disabled");
         }
-        if (!ambient && settings.textured() && !assetsPresent) {
+        if (!ambient && !crosshair && settings.textured() && !assetsPresent) {
             throw new LocalizedIOException("vision.assets_missing");
         }
         if (!player.hasPermission("pandagpt.use") || !player.hasPermission("pandagpt.vision")) {
@@ -290,8 +303,8 @@ public final class VisionController implements AutoCloseable {
             throw new LocalizedIOException("vision.busy");
         }
         long now = clock.millis();
-        long previous = lastStarted.getOrDefault(player.getUniqueId(), 0L);
-        if (!ambient && now - previous < settings.cooldownMillis()) {
+        Long previous = lastStarted.get(player.getUniqueId());
+        if (!ambient && !crosshair && previous != null && now - previous < settings.cooldownMillis()) {
             throw new LocalizedIOException("vision.cooldown");
         }
         var eye = player.getEyeLocation();
@@ -299,14 +312,15 @@ public final class VisionController implements AutoCloseable {
                 new Camera.Vec3(eye.getX(), eye.getY(), eye.getZ()),
                 eye.getYaw(),
                 eye.getPitch(),
-                ambient ? AMBIENT_WIDTH : settings.width(),
-                ambient ? AMBIENT_HEIGHT : settings.height(),
+                crosshair ? 1 : ambient ? AMBIENT_WIDTH : settings.width(),
+                crosshair ? 1 : ambient ? AMBIENT_HEIGHT : settings.height(),
                 settings.verticalFov());
         int viewChunks = Math.max(1, Math.min(player.getClientViewDistance(), player.getSendViewDistance()));
-        int range = Math.min(ambient ? AMBIENT_RANGE : settings.maxDistance(), viewChunks * 16);
-        Job job = new Job(player, camera, range, tick, now, debug, ambient, perceptionSettings);
+        int range = Math.min(settings.maxDistance(), viewChunks * 16);
+        if (ambient) range = Math.min(range, AMBIENT_RANGE);
+        Job job = new Job(player, camera, range, tick, now, debug, ambient, crosshair, perceptionSettings);
         jobs.put(job.player, job);
-        if (!ambient) {
+        if (!ambient && !crosshair) {
             lastStarted.put(job.player, now);
         }
         return job;
@@ -338,6 +352,7 @@ public final class VisionController implements AutoCloseable {
         if (tick % 200 == 0) {
             long now = clock.millis();
             lastStarted.values().removeIf(time -> now - time >= settings.cooldownMillis());
+            movementRetry.values().removeIf(time -> now - time >= settings.cooldownMillis());
         }
         // 空闲时不分配任何临时集合。
         if (jobs.isEmpty() && marks.isEmpty()) {
@@ -419,6 +434,11 @@ public final class VisionController implements AutoCloseable {
                     }
                     used++;
                     job.trace = null;
+                    if (job.crosshair) {
+                        completeTarget(job, player, sample);
+                        iterator.remove();
+                        continue;
+                    }
                     job.samples.add(sample);
                     if (sample.kind() == RaySample.Kind.HIT) {
                         job.hits.add(pack(sample.blockX(), sample.blockY(), sample.blockZ()));
@@ -440,6 +460,28 @@ public final class VisionController implements AutoCloseable {
             }
         }
         return used;
+    }
+
+    private void completeTarget(Job job, Player player, RaySample sample) {
+        var observation = Observation.create(
+                job.id,
+                job.worldId,
+                clock.millis(),
+                job.camera,
+                job.range,
+                List.of(sample),
+                new SpatialSurvey.Report(List.of(), "Crosshair only"),
+                List.of());
+        if (perception != null) perception.acceptTarget(player, observation);
+        String summary = switch (sample.kind()) {
+            case HIT ->
+                "Crosshair block capture=" + job.id + "\n"
+                        + observation.surfaces().context();
+            case NO_HIT_WITHIN_RANGE -> "No collidable block under the crosshair within " + job.range + " blocks.";
+            case UNSENT_OR_UNLOADED -> "Unknown: the ray reached an unsent or unloaded chunk.";
+        };
+        jobs.remove(job.player);
+        job.result.complete(new Capture(summary, null, observation, false));
     }
 
     // 射线全部完成后依次执行局部空间调查、实体采集，然后交给渲染线程。
@@ -473,6 +515,7 @@ public final class VisionController implements AutoCloseable {
             Player player = plugin.getServer().getPlayer(mark.player());
             if (player == null
                     || !player.isOnline()
+                    || !player.hasPermission("pandagpt.use")
                     || !player.hasPermission("pandagpt.vision")
                     || !player.hasPermission("pandagpt.vision.debug")
                     || mark.expires() < clock.millis()
@@ -669,8 +712,17 @@ public final class VisionController implements AutoCloseable {
         cancel(job.player);
     }
 
-    private static void fail(Job job, String key) {
+    private void fail(Job job, String key) {
         if (job.result != null) {
+            // 一次冷却窗口只返还一次因视角变化而中止的完整观察，避免无限重试。
+            if (!job.crosshair && (key.equals("vision.moved") || key.equals("vision.view_changed"))) {
+                long now = clock.millis();
+                Long previous = movementRetry.get(job.player);
+                if (previous == null || now - previous >= settings.cooldownMillis()) {
+                    movementRetry.put(job.player, now);
+                    lastStarted.remove(job.player);
+                }
+            }
             job.result.completeExceptionally(new LocalizedIOException(key));
         }
     }

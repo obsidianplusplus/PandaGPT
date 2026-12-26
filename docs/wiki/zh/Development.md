@@ -53,7 +53,7 @@ cn.panda.pandagpt
 
 1. 在 `agent/tools/` 用 `AgentTool.of` 定义普通同步工具，跨 tick 或异步结果使用 `AgentTool.async`；未标记工具构成串行执行边界。
 2. 只有真正独立的只读查询才使用 `readOnlyOf`、`readOnlyAsync` 或 `readOnly` 包装，声明 `independentRead()`；不能把修改玩家或玩法状态的操作伪装成查询。
-3. 在插件入口的 `ToolRegistry` 注册，并由技能的 `tools:` 列出。三个内置运行时工具另有对旧核心技能头部的兼容处理。
+3. 在插件入口的 `ToolRegistry` 注册，并由技能的 `tools:` 列出。四个内置运行时工具另有对旧核心技能头部的兼容处理。
 4. 主动回合会自动考虑已启用技能中的独立只读工具，并检查玩家权限和 `available`。`AssistantService.PROACTIVE_TOOLS` 保留旧的只读工具兼容列表，新独立查询不需要再手工加入该表。
 5. 工具入口仍在服务器主线程执行；先复制 Bukkit 数据，再把不可变数据交给后台任务。返回的 future 必须支持取消，不能在工具返回后私自继续改变世界。
 6. `SkillLibraryTest` 检查工具归属；按风险补充权限变化、失败、结果大小与取消测试。独立查询还要验证并发上限和结果顺序。

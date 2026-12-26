@@ -80,7 +80,9 @@ class NpcShopAdaptersTest {
         Entity hidden = entity(player, new Location(world, 4, 64, 0));
         Entity obstructed = entity(player, new Location(world, 5, 64, 0));
         Entity far = entity(player, new Location(world, 17, 64, 0));
-        Entity otherWorld = entity(player, new Location(mock(World.class), 3, 64, 0));
+        // Location only holds a weak reference. Keep this world live during the filter check.
+        World foreignWorld = mock(World.class);
+        Entity otherWorld = entity(player, new Location(foreignWorld, 3, 64, 0));
         when(player.canSee(hidden)).thenReturn(false);
         when(player.hasLineOfSight(obstructed)).thenReturn(false);
         when(player.getNearbyEntities(16, 16, 16)).thenReturn(List.of(hidden, obstructed, far, otherWorld, visible));
@@ -92,6 +94,7 @@ class NpcShopAdaptersTest {
         verify(access, never()).npc(player, obstructed);
         verify(access, never()).npc(player, far);
         verify(access, never()).npc(player, otherWorld);
+        java.lang.ref.Reference.reachabilityFence(foreignWorld);
     }
 
     @Test

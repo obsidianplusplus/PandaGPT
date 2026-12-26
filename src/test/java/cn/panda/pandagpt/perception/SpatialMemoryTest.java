@@ -23,6 +23,58 @@ class SpatialMemoryTest {
     }
 
     @Test
+    void confirmingByTokenUsesTheOriginalPlayerEvidenceAndRevisionOnlyOnce() throws Exception {
+        UUID player = UUID.randomUUID(), world = UUID.randomUUID();
+        try (var memory = new SpatialMemory(folder, 4, s -> fail(s))) {
+            assertTrue(memory.persistLandmark(player, landmark(world, "Forge")).join());
+            var event = memory.view(player).game().events().getFirst();
+            var preview = memory.prepareForget(player, event.id()).join();
+            UUID token = preview.token();
+            var refused = java.util.concurrent.CompletionException.class;
+            assertThrows(
+                    refused,
+                    () -> memory.confirmForgetByToken(UUID.randomUUID(), token, preview.confirmation())
+                            .join());
+            assertThrows(
+                    refused,
+                    () -> memory.confirmForgetByToken(player, token, "确认").join());
+            assertTrue(memory.persistLandmark(player, landmark(world, "Tower")).join());
+            assertThrows(
+                    refused,
+                    () -> memory.confirmForgetByToken(player, token, preview.confirmation())
+                            .join());
+            var fresh = memory.prepareForget(player, event.id()).join();
+            assertTrue(memory.confirmForgetByToken(player, fresh.token(), fresh.confirmation())
+                    .join());
+            assertEquals(List.of(landmark(world, "Tower")), memory.view(player).landmarks());
+            assertThrows(
+                    refused,
+                    () -> memory.confirmForgetByToken(player, fresh.token(), fresh.confirmation())
+                            .join());
+        }
+    }
+
+    @Test
+    void explicitPlaceAcknowledgementChecksStorageAndReflectsFailures() throws Exception {
+        UUID player = UUID.randomUUID(), world = UUID.randomUUID();
+        var place = landmark(world, "Workbench");
+        try (var memory = new SpatialMemory(folder, 4, s -> fail(s))) {
+            assertTrue(memory.persistLandmark(player, place).get(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(List.of(place), memory.view(player).landmarks());
+        }
+        try (var reloaded = new SpatialMemory(folder, 4, s -> fail(s))) {
+            reloaded.view(player);
+            assertTrue(reloaded.drain(5000));
+            assertEquals(List.of(place), reloaded.view(player).landmarks());
+        }
+        Path invalid = Files.writeString(folder.resolve("not-a-directory"), "occupied");
+        try (var broken = new SpatialMemory(invalid, 4, ignored -> {})) {
+            assertFalse(broken.persistLandmark(player, place).get(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(broken.view(player).landmarks().isEmpty());
+        }
+    }
+
+    @Test
     void blockEventStormDoesNotFillTheIoQueueOrInvalidateAnotherWorld() throws Exception {
         UUID player = UUID.randomUUID(), world = UUID.randomUUID();
         List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();

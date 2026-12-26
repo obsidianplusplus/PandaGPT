@@ -127,6 +127,119 @@ class PerceptionControllerTest {
     }
 
     @Test
+    void vitalsAreOfferedOnFirstPlayerPollBeforeTheirValidityWindowCanExpire() throws Exception {
+        try (Fixture f = fixture()) {
+            when(f.player.getHealth()).thenReturn(4.0);
+            for (int i = 0; i < 5; i++) {
+                f.perception.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+            }
+            verify(f.plugin.service())
+                    .proactive(eq(f.player), argThat(c -> c.kind() == QuietPolicy.Kind.VITALS), any(QuietPolicy.class));
+        }
+    }
+
+    @Test
+    void nightfallIsReservedOnTheSamePollAndRecheckedIfThePlayerReturnsHome() throws Exception {
+        try (Fixture f = fixture()) {
+            when(f.player.getHealth()).thenReturn(20.0);
+            when(f.player.getFoodLevel()).thenReturn(20);
+            when(f.world.getEnvironment()).thenReturn(World.Environment.NORMAL);
+            when(f.world.getTime()).thenReturn(13000L);
+            assertEquals(
+                    "intent.remembered_home",
+                    f.perception
+                            .rememberPlace(f.player, "Home", false, true)
+                            .join()
+                            .key());
+            when(f.player.getLocation()).thenReturn(new Location(f.world, 250, 64, 0));
+            for (int i = 0; i < 5; i++) {
+                f.perception.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+            }
+            var captured = org.mockito.ArgumentCaptor.forClass(QuietPolicy.Candidate.class);
+            verify(f.plugin.service()).proactive(eq(f.player), captured.capture(), any(QuietPolicy.class));
+            assertEquals(QuietPolicy.Kind.NIGHTFALL, captured.getValue().kind());
+            assertTrue(f.perception.candidateValid(f.player, captured.getValue()));
+            when(f.player.getLocation()).thenReturn(new Location(f.world, 0, 64, 0));
+            assertFalse(f.perception.candidateValid(f.player, captured.getValue()));
+        }
+    }
+
+    @Test
+    void visibleLocationMustReferenceTheVerifiedCaptureAndCannotFallBackToFeet() throws Exception {
+        try (Fixture f = fixture()) {
+            var camera = new Camera(new Camera.Vec3(.5, 65.6, .5), 0, 0, 1, 1, 70);
+            var sample = PerceptionFixtures.hit(0, 64, 4, "FURNACE");
+            var scene = PerceptionFixtures.scene(
+                    f.world.getUID(), System.currentTimeMillis(), camera, List.of(sample), List.of());
+            String id = scene.captureId().toString();
+            assertEquals(
+                    "vision.view_changed",
+                    f.perception
+                            .rememberPlace(f.player, "Forge", true, false)
+                            .join()
+                            .key());
+            f.perception.acceptTarget(f.player, scene);
+            assertNull(f.perception.latest(f.player));
+            assertEquals(
+                    "vision.view_changed",
+                    f.perception
+                            .rememberPlace(f.player, "Forge", true, false, "wrong", 1)
+                            .join()
+                            .key());
+            assertEquals(
+                    "vision.view_changed",
+                    f.perception
+                            .rememberPlace(f.player, "Forge", true, false, id, 2)
+                            .join()
+                            .key());
+            when(f.player.hasPermission("pandagpt.vision")).thenReturn(false);
+            assertEquals(
+                    "vision.no_permission",
+                    f.perception
+                            .rememberPlace(f.player, "Forge", true, false, id, 1)
+                            .join()
+                            .key());
+            when(f.player.hasPermission("pandagpt.vision")).thenReturn(true);
+            assertEquals(
+                    "vision.region_changed",
+                    f.perception
+                            .rememberPlace(f.player, "Forge", true, false, id, 1)
+                            .join()
+                            .key());
+            verify(f.world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
+            Block block = mock(Block.class);
+            BlockData data = mock(BlockData.class);
+            when(f.world.isChunkLoaded(0, 0)).thenReturn(true);
+            when(f.world.getBlockAt(0, 64, 4)).thenReturn(block);
+            when(block.getBlockData()).thenReturn(data);
+            when(data.getAsString()).thenReturn("minecraft:stone");
+            assertEquals(
+                    "vision.region_changed",
+                    f.perception
+                            .rememberPlace(f.player, "Forge", true, false, id, 1)
+                            .join()
+                            .key());
+            assertTrue(f.memory.drain(5000));
+            assertTrue(f.memory.view(f.player.getUniqueId()).landmarks().isEmpty());
+            when(data.getAsString()).thenReturn("minecraft:furnace");
+            var saved = f.perception.rememberPlace(f.player, "Forge", true, false, id, 1);
+            assertEquals(
+                    "intent.remembered",
+                    saved.get(5, java.util.concurrent.TimeUnit.SECONDS).key());
+            assertEquals(
+                    new SceneObjects.Pos(0, 64, 4),
+                    f.memory.view(f.player.getUniqueId()).landmarks().getFirst().position());
+            f.perception.changed(f.world.getUID(), new SceneObjects.Pos(0, 64, 4));
+            assertEquals(
+                    "vision.view_changed",
+                    f.perception
+                            .rememberPlace(f.player, "Second", true, false, id, 1)
+                            .join()
+                            .key());
+        }
+    }
+
+    @Test
     void goalsUpdateOneStatusAndCompleteOnlyWhenInventoryContainsTarget() throws Exception {
         try (Fixture f = fixture()) {
             f.perception.setGoal(f.player, "DIAMOND", 2);
@@ -192,6 +305,23 @@ class PerceptionControllerTest {
             assertEquals(
                     "intent.place_not_found",
                     f.perception.forgetPlace(f.player, "furnace").key());
+        }
+    }
+
+    @Test
+    void blockedCandidateCanRunOnNextTickBeforeNextSamplingSlot() throws Exception {
+        try (Fixture f = fixture()) {
+            when(f.player.getHealth()).thenReturn(4.0);
+            var service = f.plugin.service();
+            when(service.busy(any())).thenReturn(true);
+            for (int i = 0; i < 5; i++)
+                f.perception.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+            assertTrue(f.perception.status().contains("signals_queued=1"), f.perception.status());
+            verify(service, never()).proactive(any(), any(), any());
+            when(service.busy(any())).thenReturn(false);
+            f.perception.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+            verify(service)
+                    .proactive(eq(f.player), argThat(c -> c.kind() == QuietPolicy.Kind.VITALS), any(QuietPolicy.class));
         }
     }
 }

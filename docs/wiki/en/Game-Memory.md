@@ -6,49 +6,67 @@
 </div>
 <!-- /nav:top -->
 
-# 🧠 Game memory and memory distillation
+# 🧠 Game memory and distillation
 
-Both features follow one standard: **recover the right thing when the player actually needs it.**
+Panda can find server-recorded deaths and advancements, experiences saved at the player's request, preferences, plans, lessons, places, notes and the current goal. Each player has a separate `memory/<UUID>.json` file that survives restarts.
 
-Players talk to `panda`. Server-observed deaths and advancements, explicitly saved experiences, preferences, plans and lessons, existing places, notes and the current goal are searchable. Evidence is isolated by player UUID and persisted in `memory/<UUID>.json` across restarts.
+## Saving and recalling memories
 
-Examples: “remember that I prefer Chinese architecture”, “remember my Nether mining plan”, “why did I die last time?”, “that mining plan is finished”, “organize my memories”, and “forget my architecture preference”. Answers must follow retrieved evidence. A missing match means there is no reliable record; ambiguous references require clarification.
+```text
+<Steve> panda remember that I prefer Chinese architecture. I dislike modern buildings except in the capital.
+<Steve> panda what style do I prefer for my house?
+[Panda] You prefer Chinese architecture. You also made an exception for modern buildings in the capital.
 
-Temporary steps and background checks belong to the [agent runtime](Agent-Runtime.md) and do not automatically become persistent evidence here. A plan recorded in game memory does not automatically schedule a runtime check.
+<Steve> panda remember my Nether mining plan. First quartz, then ancient debris.
+<Steve> panda what was I planning to mine first?
+[Panda] You planned to mine quartz first, then ancient debris.
+```
+
+Replies depend on the evidence available. Panda should tell you when it has no reliable record. If you only say “remember that”, it should ask which fact to save.
+
+The server supplies the player's complete current message, including negation, conditions and hypotheticals. `remember_game_memory` accepts up to 4,000 characters and `add_note` up to 200. The server also binds `update_plan` to the original request. The model can omit the quote. Legacy calls that submit a rewritten or partial quote are rejected. Assistant replies, guesses and unexecuted commands cannot substitute for player evidence.
+
+Updates to a fact, plan or lesson reuse its topic and world scope. Personal preferences usually apply across worlds. The [agent runtime](Agent-Runtime.md) manages temporary steps and background checks separately. These do not automatically create long-term memories. Recording a plan in game memory does not schedule a check.
+
+## Retrieval and accuracy
+
+- By default Panda searches the current world and global personal memories. Players can request a search across worlds. Historical queries can include superseded, expired and resolved records.
+- Search covers topics, original evidence, retrieval cues and available semantic summaries. It uses English words, adjacent pairs of Chinese characters and selected synonyms, including “Nether”, “地狱” and “下界”. These hints affect retrieval only. They cannot change the original evidence or expand the scope of a deletion.
+- Relevance determines the order, with time breaking ties. A result may include related experiences one relationship away, subject to the same world, category, status and count limits. When multiple records fit, Panda should ask which one you mean.
+- Each question can include up to three relevant memories within a character budget. The `recall_game_memory` tool accepts a `query` of up to 200 characters. Long results return `references`. Query an exact `evidence_id` to retrieve one complete record. UUID queries skip relationship expansion and match only that ID.
+- Results include the original text, source, time, world, position and status. Changed places are marked `needs_verification`. A death record can tell you what dropped at the time. Check live state to find out whether those items are still there. If a complete record or deletion preview exceeds the tool budget, narrow the query or adjust `panda.agent.max_tool_result_chars`.
+
+## Deleting records and clearing chat
+
+```text
+<Steve> panda forget my architecture preference
+[Panda] This will delete the preference and its older versions. Check the preview and send “panda 确认遗忘 <UUID from this preview>”.
+<Steve> panda 确认遗忘 <UUID from this preview>
+[Panda] Confirmed records deleted.
+```
+
+1. `forget_game_memory` uses the evidence ID to preview all affected records. `forget_place` and `remove_note` use the same confirmation process. The preview leaves the data untouched.
+2. Check the list and send the exact phrase from the preview within five minutes. The example uses a placeholder for the actual UUID. Keep the words `确认遗忘` exactly as shown, even in English. The server directly checks the player, one-use token, evidence set and revision. Confirmation requires no additional model call. A new preview replaces the old token. Request another preview after an evidence change, reload, restart or timeout.
+3. Deletion removes dependent summaries and relationships, plus older versions of the same fact, plan or lesson within the same scope. Linked places and notes are also deleted to prevent regeneration. Use `clear_goal` for the current crafting goal.
+
+An explicit request such as `panda clear my chat history` invokes `forget_conversation` to clear conversation history, temporary references, runtime plans and scheduled plan checks. Long-term memories, places, notes and crafting goals remain. Vague statements and questions such as “how do I clear my chat?” cannot authorize a reset.
 
 ## Independent indexes and semantic distillation
 
-| Pipeline | Evidence | Rules |
+| Category | Evidence | Rules |
 |---|---|---|
-| `episodes` | Deaths, advancements and explicitly saved experiences | Preserve distinct occurrences and timestamps |
-| `facts` | Stated preferences, places and facts | Keep the latest version per topic and world; retain older evidence for historical queries |
-| `plans` | To-dos, the current crafting goal and stated plans | Completion/cancellation prevents older plans from resurfacing as active |
-| `lessons` | Lessons explicitly stated by the player | Keep the latest version; never infer a lesson from an isolated event |
+| `episodes` | Deaths, advancements and saved experiences | Retain individual occurrences and timestamps |
+| `facts` | Preferences, places and facts | Use the latest evidence per topic and world |
+| `plans` | To-dos, the current crafting goal and stated plans | Completed or cancelled plans no longer appear as active |
+| `lessons` | Lessons explicitly stated by the player | Keep the latest version per topic and avoid inferring lessons from isolated events |
 
-The four indexes handle deduplication and version selection with separate budgets. A separate background model pass reads original evidence and produces up to 32 semantic summaries and 64 explained relationships: continuation, shared project, contrast, plan outcome, experience informing a plan, lesson source and possible cause. A lava death and a later fire-resistance preparation plan can therefore be retrieved together. Summaries and relationships retain evidence IDs and remain interpretations; causal hypotheses never establish verified causes or player emotions.
+Each category keeps up to 96 original records and 24 index entries. Frequent events cannot consume another category's quota. Older retained records stay searchable even when they lack index entries. Evidence beyond the retention limit is evicted.
 
-Evidence changes enqueue a model pass, coalescing requests for the same player. Stale snapshots trigger a fresh pass. One global semantic worker has a queue of 32 jobs. Each pass reads up to the latest 12 records per category within 24,000 characters of whole evidence; it never feeds previous summaries back as evidence. This adds requests and costs at the configured provider. Failures preserve raw evidence and committed interpretations. Commit checks reject changed evidence, disabled modules and replaced providers.
+When distillation is enabled, evidence changes queue a background model pass. You can also ask `panda organize my memories`. Requests for one player are combined. One global worker handles up to 32 queued jobs. Each pass reads up to the latest 12 records per category within 24,000 characters of whole evidence. Oversized records are skipped and previous summaries are excluded from the input. This adds requests and costs at the configured provider.
 
-Each category keeps at most 96 evidence records, and each pipeline produces at most 24 indexed cards. Frequent episodes cannot consume other categories' quotas. Retrieval also searches raw evidence, so older events outside the card budget remain searchable while retained. Evidence beyond the retention limit is evicted.
+The model can produce up to 32 summaries and 64 explained relationships. For instance, it might link a death in lava to a later plan to prepare fire resistance potions. Interpretations retain evidence IDs. A possible link cannot establish causation or a player's emotions. Before saving, the server checks the evidence snapshot, module settings and model instance. Stale results are discarded. Failures preserve raw evidence and committed interpretations.
 
-## Retrieval and correctness
-
-- Match English words and Chinese bigrams against original evidence, semantic summaries and generated retrieval cues. Expand one relationship hop while respecting scope, category, status and result limits. This does not use an embedding/vector index.
-- Search the current world and global personal memories by default; search other worlds when explicitly requested.
-- Rank by relevance, using time only to break ties. An unrelated recent event cannot substitute for the requested event.
-- Return original text, source, time, world, position, pipeline and status. Cards keep evidence IDs.
-- Exclude superseded, expired and resolved records by default; historical queries can include them.
-- Mark changed places as `needs_verification`. Past drops or inventory-related statements cannot prove current world state.
-
-At most three relevant memories are attached to each question within a character budget. Long results return references; query an exact evidence UUID to retrieve one complete record without expanding relationships. The agent calls `recall_game_memory` for full evidence. Missing matches should prompt more specific keywords or an honest acknowledgement.
-
-## Evidence, updates and deletion
-
-`remember_game_memory` must preserve the complete current player message verbatim (up to 4000 characters), retaining negation, conditions, hypotheticals and references. Substrings are rejected. Evidence and deletion previews exceeding the tool budget are rejected rather than silently truncated; narrow the query or increase the budget. Assistant answers, guesses and unexecuted command proposals cannot become player evidence. Updates reuse the same topic and scope; personal preferences usually use global scope.
-
-`forget_game_memory` first previews every affected record and issues an exact confirmation phrase; nothing is deleted at this stage. A subsequent complete player message matching that phrase authorizes deletion with a one-use token bound to the player, evidence ID/set and data revision, valid for five minutes. Changed evidence, reloads and restarts require a new preview. `forget_place` and `remove_note` use the same authorization and atomic deletion path. Deletion removes selected evidence, dependent summaries/relationships and older versions of the same fact, plan or lesson. Linked places and notes are also deleted so later distillation cannot recreate them. Use `clear_goal` for the current crafting goal. `forget_conversation` clears short-term chat only.
-
-New mutation tools report success only after atomic persistence. Corrupt files, unsupported versions, failed loads and unavailable queues return failures. Legacy v1/v2 files are readable and become v3 on their next successful write. Original full conversations cannot be reconstructed from old excerpts. Do not downgrade upgraded data to a plugin supporting only v1/v2.
+Persistence tools report success only after an atomic write. Corrupt files, unsupported versions, failed loads and full queues return errors. Legacy v1/v2 files upgrade to v3 on the next successful write. Old excerpts cannot reconstruct full conversations. Avoid downgrading upgraded data to a plugin supporting only v1/v2.
 
 ## Configuration
 
@@ -62,11 +80,15 @@ panda:
     context_chars: 1800
 ```
 
-`enabled` controls game memory independently of vision/perception and preserves existing data when disabled. `distillation` enables indexes and additional background semantic model requests; `false` searches raw evidence only. `distill_output_tokens` is separate from the chat output budget (default 4096, range 512–8192); each pass limits generation to fit. `recall_limit` accepts 1–12 results; `context_chars` accepts 256–4000 characters. Loaded-player capacity uses `panda.perception.max_players`. Disable the tools with `panda.agent.disabled_skills: [game-memory]`.
+- `enabled` controls game memory and recall independently of vision and perception. Disabling it preserves existing data.
+- `distillation` enables indexes and background semantic analysis. When disabled, retrieval searches only original evidence.
+- `distill_output_tokens` sets a separate output budget from 512 to 8,192 tokens.
+- `recall_limit` sets the result limit from 1 to 12.
+- `context_chars` sets the automatic memory budget from 256 to 4,000 characters.
 
-Existing custom `prompts/system.md` files are preserved on deployment; merge the updated memory rules into customized prompts. Relevant memories are sent to the configured model provider as context or tool results; see [Privacy & Security](Privacy-and-Security.md).
+Loaded-player capacity follows `panda.perception.max_players`. Hide the tools with `panda.agent.disabled_skills: [game-memory]`. Independent read-only tools can wait in parallel up to `panda.agent.max_parallel_reads` (default 3, range 1–8). Writes, deletions and unmarked tools run serially. Results preserve call order and Bukkit access stays on the main thread.
 
-Independent read-only tools overlap up to `panda.agent.max_parallel_reads` (default 3, range 1–8). Writes, deletions and unmarked tools are barriers; results preserve call order. Bukkit access stays on the server main thread.
+Upgrades preserve customized `prompts/system.md` files. Merge the updated retrieval and storage rules into custom prompts. Relevant memories are sent to the configured model provider as context or tool results. See [Privacy & Security](Privacy-and-Security.md).
 
 <!-- nav:bottom -->
 ---

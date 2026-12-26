@@ -58,4 +58,28 @@ class QuietPolicyTest {
         assertNull(policy.poll(5000, true, false, c -> true));
         assertNull(policy.pending());
     }
+
+    @Test
+    void rejectedWorkCanRetryWhileSilenceAndDeliveryHaveSeparateAccounting() {
+        var events = new java.util.concurrent.atomic.AtomicInteger();
+        var policy = new QuietPolicy(2, 1000, events::incrementAndGet);
+        var signal = candidate("health", 20000, false);
+        policy.offer(signal, 0);
+        assertSame(signal, policy.reserve(0, false, false, c -> true));
+        policy.release(signal, 1, false);
+        assertEquals(2, events.get());
+        assertNull(policy.reserve(2500, false, false, c -> true));
+        assertSame(signal, policy.reserve(3001, false, false, c -> true));
+        policy.accepted(signal, 3001);
+        policy.release(signal, 3002, true);
+        assertEquals(1, policy.silentCount());
+        assertEquals(0, policy.sent());
+        policy.offer(signal, 4003);
+        assertSame(signal, policy.poll(4003, false, false, c -> true));
+        assertEquals(2, policy.evaluated());
+        assertEquals(1, policy.sent());
+        policy.offer(candidate("second", 5000, false), 4050);
+        assertNull(policy.poll(5001, false, false, c -> true));
+        assertEquals(1, policy.expired());
+    }
 }

@@ -15,6 +15,7 @@ Players have no commands; `/pandaadmin` is for server owners (requires `pandagpt
 | Command | Effect |
 |---|---|
 | `/pandaadmin reload` | Validates and reloads config, languages, skills, prompts, server docs, the recipe index and plugin integrations; keeps the old service on failure. Also starts downloading official textures if they are missing |
+| `/pandaadmin status <online player>` | Inspect eligible and filtered registered tools, reasons, busy state and pending proposal status |
 | `/pandaadmin status` | Provider and model, whether a key is set, skill and tool counts, queues, vision and perception state, per-tick p95 and max, dropped log lines |
 | `/pandaadmin clearchat` | Clears every session, in-flight turn and pending command |
 

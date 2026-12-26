@@ -8,7 +8,7 @@
 
 # 📜 技能与提示词
 
-Agent 的行为不是写死在代码里的，而是由两类文本文件决定：**技能（Skill）** 告诉模型“某类事情该怎么做、用哪些工具”，**提示词（Prompt）** 决定每个回合的整体框架。两者都可以由服主修改，`/pandaadmin reload` 后立即生效。
+**技能（Skill）** 说明某类问题的处理方法和相关工具。**提示词（Prompt）** 设定回合的通用规则。两者都可以由服主修改，使用 `/pandaadmin reload` 加载。授权、参数检查和预算由插件执行。
 
 ## 📜 技能
 
@@ -16,12 +16,18 @@ Agent 的行为不是写死在代码里的，而是由两类文本文件决定�
 
 ```mermaid
 flowchart LR
-    A["系统提示<br/>只列 43 个技能的名称 + 一句话简介"] --> B{"模型判断<br/>需要哪个技能？"}
-    B -->|"load_skill('building')"| C["读取技能全文<br/>详细做法 + 解锁对应工具"]
-    C --> D["调用 preview_structure 等工具"]
+    A["已启用技能、集成、回合和权限"] --> B["可用目录与首批工具声明"]
+    B --> C{"有合适的工具吗？"}
+    C -->|有| D["按需调用工具"]
+    C -->|需要说明| E["load_skill 按技能展开"]
+    C -->|需要搜索| F["find_tools 按任务查找"]
+    E --> D
+    F --> D
 ```
 
-系统提示里只放技能目录，模型需要时才用 `load_skill` 读取全文，从而节省上下文、降低费用。`always: true` 的技能（例如核心技能 `panda`）直接放进系统提示。
+3.3.0 会为每位玩家、每种回合生成目录。带工具的技能必须至少有一个工具可用。只有部分可用时，简介会标明可用范围，说明中提到不可用工具的行会被过滤。纯知识技能仍可加载。`always: true` 会把过滤后的说明直接放入系统提示。
+
+首步最多给出 12 个普通工具声明，另有两个发现工具。模型可直接使用已声明的工具。需要详细步骤时，`load_skill(name)` 会返回说明并在下一步增加该技能的授权工具。`find_tools(query)` 支持 1–200 字符的任务、技能或工具名，一次最多匹配 6 项。无匹配时返回可用名称供重试。两种操作都计入工具预算。
 
 ### 文件格式
 
@@ -32,8 +38,8 @@ flowchart LR
 name: events
 description: 本周服务器活动的时间、地点与奖励。
 tools: search_server_knowledge, guide_to
+keywords: [金兔集市, Paper Moon]
 always: false
-requires: essentials
 ---
 当玩家问到活动时：
 1. 先用 search_server_knowledge 检索“活动”。
@@ -43,13 +49,14 @@ requires: essentials
 
 | 字段 | 必填 | 说明 |
 |---|:---:|---|
-| `name` | ✅ | 技能名，与文件名一致 |
-| `description` | ✅ | 一句话说明何时使用，模型据此决定是否加载 |
-| `tools` | | 该技能解锁的工具，逗号分隔；可以为空（纯知识技能） |
+| `name` | ✅ | 建议与文件名一致。1–32 个小写英文字母、数字或连字符，首位不能是连字符 |
+| `description` | ✅ | 何时使用这项技能，最多 300 字符 |
+| `tools` | | 注册工具名，英文逗号分隔。纯知识技能可省略 |
+| `keywords` | | 本服俗称、多语言短语。单行用英文或中文逗号分隔，可加方括号。去重后最多 32 项，每项至多 64 字符 |
 | `always` | | `true` 时全文常驻系统提示 |
 | `requires` | | 依赖的集成编号或插件名，逗号分隔；不满足时技能不加载 |
 
-限制：最多 64 个技能，单个文件最大 16 KiB。
+最多 64 个已加载技能，单个文件最大 16 KiB。头部按行解析，列表应写在同一行。上例中“金兔集市”和“Paper Moon”会提高所列工具的排序。关键词只在本地参与排序，不能强制调用工具、改变权限或让普通聊天触发 Panda。唤醒称呼请用 `panda.trigger_aliases`。
 
 ### 自定义方式
 
@@ -58,7 +65,9 @@ requires: essentials
 | 调整内置技能的行为 | 在 `skills/` 中修改同名文件，覆盖内置版本 |
 | 新增一个技能 | 新建 `skills/<名称>.md`；可以只有说明、不带工具，例如本周活动、建筑风格指南 |
 | 只在装了某插件时启用 | 在头部写 `requires: <集成编号或插件名>` |
-| 关闭技能 | `panda.agent.disabled_skills: [commands, vision]`，对应工具一并消失 |
+| 关闭技能 | `panda.agent.disabled_skills: [commands, vision]`。其他启用技能列出的同名工具仍可能可用 |
+
+从 3.2.0 升级时，已识别的原版技能和提示词副本自动使用 3.3.0 内置内容，磁盘原件保留。修改过的文件继续优先。自定义 `vision.md` 如需准星检查，请把 `inspect_target` 加入 `tools`。自定义说明中请删去要求模型复述玩家原话的步骤，`update_plan`、`add_note` 和 `remember_game_memory` 由服务器绑定原文。
 
 ### 内置技能（43 个）
 
@@ -67,13 +76,13 @@ requires: essentials
 
 | 技能 | 用途 | 工具 |
 |---|---|---|
-| `panda` | 核心行为：判断意图、选择工具、管理对话与待确认命令（常驻） | get_player_status 等 8 个 |
+| `panda` | 核心行为、任务、对话与待确认命令（常驻） | get_player_status 等 9 个 |
 | `places` | 记住、忘记、列出地点，告诉玩家方向与距离 | remember_place 等 4 个 |
 | `navigation` | 动作栏箭头与私有粒子路线导航，网页地图链接 | guide_to, stop_guidance, map_link |
 | `goals` | 跟踪想获得的物品或采矿准备 | set_goal, clear_goal, goal_status |
 | `crafting` | 本服真实配方，能合成什么、还差什么 | find_recipes, craftable_now |
 | `survival` | 附近危险与环境评估 | nearby_entities, world_conditions |
-| `vision` | 重建画面、核对并高亮方块、回忆环境 | look, focus_object, recall_surroundings |
+| `vision` | 准星识别、场景重建、核实目标与环境回忆 | inspect_target, look, focus_object, recall_surroundings |
 | `building` | 幽灵方块建筑预览与材料核对 | preview_structure, clear_preview |
 | `reminders` | 现实时间与游戏事件提醒 | set_reminder 等 3 个 |
 | `journal` | 死亡回溯、统计、成就进度 | last_death 等 3 个 |
@@ -117,7 +126,7 @@ requires: essentials
 | `prompts/proactive.md` | [主动回合](Proactive-Assistant.md) 的系统提示 |
 | `prompts/runtime.md` | 追加到对话与主动回合的任务、状态与复查规则 |
 
-运行时启用且核心 `panda` 技能有效时，服务会把 `prompts/runtime.md` 追加到 `system` 或 `proactive` 模板之后；已有自定义文件不会被替换。三个运行时工具兼容旧的自定义核心技能头部，关闭运行时或核心技能时隐藏。模板负责解释使用方法，工具权限和预算仍由代码检查，修改提示词不能跳过授权。详见[智能体运行时](Agent-Runtime.md)。
+运行时与核心 `panda` 技能同时启用时，服务在 `system` 或 `proactive` 后追加 `prompts/runtime.md`。四个运行时工具兼容旧版自定义核心技能头部，停用运行时或核心技能会隐藏这些工具。详见[智能体运行时](Agent-Runtime.md)。
 
 模板变量：
 
@@ -125,7 +134,8 @@ requires: essentials
 |---|---|
 | `{{personality}}` | `panda.personality` 中的人设 |
 | `{{language}}` | 玩家客户端语言 |
-| `{{skills}}` | 技能目录与常驻技能全文 |
+| `{{trigger}}` | 配置的主触发词，用于生成确认示例 |
+| `{{skills}}` | 当前玩家和回合的技能目录与常驻说明 |
 | `{{snapshot}}` | 精简的玩家快照 |
 | `{{memory}}` | 地点记忆、目标与笔记 |
 | `{{knowledge}}` | 服务器资料的简介（全文需要检索） |

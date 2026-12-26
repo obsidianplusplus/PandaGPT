@@ -188,7 +188,19 @@ class AssistantServiceTest {
         Fixture f = fixture();
         var model = new ScriptedModel(request ->
                 request.messages().size() == 1 ? call("load_skill", "{\"name\":\"places\"}") : new AiResponse("好的"));
-        try (var service = service(f, settings(Map.of()), model, new ToolRegistry(), new Buttons())) {
+        try (var service = service(
+                f,
+                settings(Map.of()),
+                model,
+                new ToolRegistry()
+                        .register(List.of(AgentTool.readOnlyOf(
+                                "list_places",
+                                "places",
+                                Schema.object(),
+                                p -> true,
+                                null,
+                                (c, a) -> ToolResult.ok("ok")))),
+                new Buttons())) {
             service.ask(f.player, "怎么记住地点？");
             pump(f);
             assertTrue(model.requests.getFirst().systemPrompt().contains("- places:"));
@@ -260,14 +272,14 @@ class AssistantServiceTest {
         Fixture f = fixture();
         var registry = new ToolRegistry();
         var model = new ScriptedModel(
-                request -> request.messages().getLast().content().equals("忘掉吧")
+                request -> request.messages().getLast().content().equals("帮我清空对话")
                         ? call("forget_conversation", "{}")
                         : new AiResponse("嗯"));
         try (var service = service(f, settings(Map.of()), model, registry, new Buttons())) {
             registry.register(AssistantTools.create(f.plugin));
             service.ask(f.player, "第一句");
             pump(f);
-            service.ask(f.player, "忘掉吧");
+            service.ask(f.player, "帮我清空对话");
             pump(f);
             service.ask(f.player, "第三句");
             pump(f);

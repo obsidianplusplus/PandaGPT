@@ -8,7 +8,7 @@
 
 # 🧠 Agent & Tools
 
-At PandaGPT's core is a **multi-step tool-calling loop**. Every player message is a "turn": within one turn the model may call tools several times, in parallel, look at the results, decide what to do next, and finally answer in a sentence or two.
+PandaGPT uses a **multi-step tool-calling loop**. Each question starts a turn. The model can verify facts, use the results to choose other tools and combine the findings. It can answer general questions directly.
 
 ## Life of a turn
 
@@ -22,13 +22,13 @@ sequenceDiagram
     P->>M: panda how do I use that furnace on the left?
     M->>M: Compact snapshot (health, position, facing, held item) + places & goals
     M->>W: System prompt + skill catalog + available tools
-    W->>L: Step 1
+    W->>L: Step 1 with a relevant subset of tool declarations
     L-->>W: load_skill("vision"), look()
     W->>M: Run tools on the main thread
     M-->>W: Object IDs + reconstructed image
     W->>L: Step 2 (with results and image)
-    L-->>W: focus_object(#3)
-    W->>M: Verify the ID and outline it with particles
+    L-->>W: focus_object(capture_id, id=3)
+    W->>M: Verify the capture and ID, highlight if permitted
     W->>L: Step 3
     L-->>W: Final answer
     W->>M: Back to the main thread
@@ -44,15 +44,23 @@ sequenceDiagram
 | 🔀 **Controlled parallel calls** | Up to 3 independent reads overlap (configurable from 1–8), with results in call order; writes, deletions and unmarked tools run serially |
 | 💰 **Budgets** | Step/tool limits force an answer from available evidence; the shared deadline interrupts model waits without another request; text context is checked at each step |
 | 🔁 **Safe retries** | Network retries only re-fetch the model reply and never re-run tools |
-| 🧹 **Stale results dropped** | After logout, timeout, clear, reload or shutdown, old turns never reach the player |
+| 🧹 **Stale results** | Logout, clearing the session and reload invalidate old replies. If a later model request fails in the same session, server receipts can report actions already committed |
 | 🛡️ **Data is not instructions** | Tool results, server docs and snapshots are explicitly declared as data in the prompt to resist injection |
+
+### How tools are selected
+
+In 3.3.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
+
+“Take me home and check my balance” can surface navigation and economy together. Reading a skill or searching by task adds more declarations on the next step. Ranking only controls visibility. The server checks permissions and arguments at execution. Search cannot unlock restricted tools.
+
+The turn tracks successes, errors and committed changes. For some common missing live checks or claims without receipts, the agent can ask the model to verify or correct its answer within the remaining budget. This check covers a limited set of phrases.
 
 ### Budget settings
 
 ```yaml
 panda:
   agent:
-    max_steps: 8                # model requests per turn
+    max_steps: 8                # 2–16, last step reserved for an answer. Legacy 1 runs as 2
     max_tool_calls: 16          # tool calls per turn
     max_parallel_reads: 3       # independent read concurrency (1–8)
     turn_timeout_seconds: 120   # total time per turn
@@ -63,26 +71,28 @@ panda:
 
 Multi-step tasks can retain session-local working state: the original player request, objective, 1–8 steps, progress, an AI interpretation of current activity and a remaining recheck allowance. The model decides whether a plan is useful, how to adapt it, what to verify next and whether to speak. The runtime enforces permissions, timing, cancellation and budgets. An activity interpretation is not evidence; a completed plan step does not execute a game action.
 
-The model may schedule a delayed check (`timer`) or wait for changed observations (`state_change`). Change detection covers the compact snapshot, 16-block position sectors, world and existing goal progress. It does not survey the entire inventory, every entity or all plugin data; relevant tools must verify those facts. Defaults: at least 60 seconds before a check, up to 3 automatic follow-up turns per player request; each turn may contain multiple generation steps. No scheduled check or matching change means no continuous model calls.
+The model may schedule a delayed check (`timer`) or wait for changed observations (`state_change`). Detection covers the compact snapshot, 16-block sectors, world, inventory item types and counts, and goal progress. Tools still need to verify the details. The default delay is at least 60 seconds, with up to 3 automatic follow-up turns per plan. Each can involve multiple model requests.
 
-A new player question takes priority and cancels older background turns and pending checks. Quiet mode, logout, clearing a session, reloads and expiry cancel proactive work. Delivery rechecks permissions, world, the fact snapshot, signal expiry and current activity. Working plans disappear with session expiry or restart; use game memory for durable evidence.
+A new question can interrupt a running background turn. Ordinary follow-up questions preserve pending checks. Players can request `stop_plan` to cancel just the check or end the temporary plan as well. Quiet mode, disconnect, session clearing, reload and expiry can cancel checks.
 
 `prompts/runtime.md` is appended while existing custom system prompts remain intact. Proactive turns may use independent reads from enabled skills, update an existing plan and schedule bounded checks. They cannot create new objectives, execute commands or mutate persistent memory. `stay_silent` ends a turn immediately.
 
 See [Agent Runtime](Agent-Runtime.md) for phases, full configuration, cost, examples and troubleshooting.
 
-## 🛠️ All tools (79)
+## 🛠️ Tool catalog
 
-Tools are grouped by skill. Ordinary tools require an enabled skill listing them under `tools`; integration tools also require an active adapter and permissions. The three runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit the new names. Disabling the core skill also disables runtime tools.
+Below are 81 registrable tools and two discovery tools. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
 
-### Always on
+### Discovery, tasks and sessions
 
 | Tool | Purpose |
 |---|---|
 | `runtime_status` | Read the task, steps, state and follow-up budget |
-| `update_plan` | Maintain a plan backed by the complete player request; proactive turns only revise an existing objective |
-| `schedule_follow_up` | Let the model choose a recheck by time or changed observations |
-| `load_skill` | Read a skill's full instructions (progressive disclosure) |
+| `update_plan` | Maintain a plan with the player request attached by the server. Proactive turns may only revise an existing objective |
+| `schedule_follow_up` | Schedule a check by time or changed observations |
+| `stop_plan` | Conversation only. Default `check_only` cancels a check, `all` also ends the temporary plan |
+| `load_skill` | Read skill instructions and add eligible tools for the next step |
+| `find_tools` | Search by task, skill or tool name and add up to 6 matches for the next step |
 | `get_player_status` | Full status: inventory summary, armour, offhand, effects, level |
 | `set_assistance` | Switch between quiet and assist mode |
 | `forget_conversation` | Clear chat history (places and goals stay) |
@@ -93,7 +103,7 @@ Tools are grouped by skill. Ordinary tools require an enabled skill listing them
 
 | Tool | Purpose |
 |---|---|
-| `remember_place` | Save a place; `target=looking_at` saves the object under the crosshair |
+| `remember_place` | `here` requires an explicit request to save the standing position. `looking_at` needs valid `capture_id` and `region_id` values. An invalid target never falls back to the player’s feet |
 | `forget_place` · `list_places` | Delete / list places with distances and validity |
 | `locate_place` | Direction, distance, height difference and which way to turn |
 | `guide_to` · `stop_guidance` | Action-bar arrow plus a private particle trail |
@@ -105,15 +115,16 @@ Tools are grouped by skill. Ordinary tools require an enabled skill listing them
 |---|---|
 | `set_goal` · `clear_goal` · `goal_status` | Track "I want item X" or "going mining" with a BossBar |
 | `find_recipes` | Real recipes registered on this server, and whether the inventory satisfies them |
-| `craftable_now` | What can be crafted right now |
+| `craftable_now` | Returns candidates from a bounded recipe check. Check the reported coverage |
 
 ### Environment, vision and survival
 
 | Tool | Purpose |
 |---|---|
-| `look` | Reconstruct the first-person view (real textures + object IDs + entities + local space) |
-| `focus_object` | Verify a numbered region against the live world and outline it with private particles |
-| `recall_surroundings` | Latest background observation |
+| `inspect_target` | Check the crosshair block with one ray and no full image. Requires `pandagpt.vision` |
+| `look` | Reconstruct a first-person scene with object IDs, entities and local space. Requires vision access |
+| `focus_object` | Verify a capture and region against the live world. Particle outlines additionally require `pandagpt.vision.debug` |
+| `recall_surroundings` | Recall the latest background observation. Requires vision access |
 | `nearby_entities` | Nearby mobs, hostile first |
 | `world_conditions` | Time, weather, light, biome, difficulty |
 
@@ -121,7 +132,7 @@ Tools are grouped by skill. Ordinary tools require an enabled skill listing them
 
 | Tool | Purpose |
 |---|---|
-| `remember_game_memory` | Persist experiences, facts, plans or lessons preserving the complete current player message |
+| `remember_game_memory` | Save experiences, facts, plans or lessons. As with `add_note`, the server supplies the original text |
 | `recall_game_memory` | Retrieve relevant evidence with source, world, time and validity |
 | `distill_memory` | Background semantic summaries and experience relationships with original evidence references |
 | `forget_game_memory` | Preview then delete with a player/revision-bound token and exact player confirmation |
@@ -150,7 +161,7 @@ See [Game Memory & Distillation](Game-Memory.md).
 | `list_server_commands` | Plugin commands the player may use |
 | `propose_command` | Propose a command run as the player after confirmation; see [Command Proposals](Command-Proposals.md) |
 
-### Plugins (appear when installed)
+### External plugins with available integrations
 
 | Plugin | Tools |
 |---|---|
@@ -178,9 +189,9 @@ See [Plugin Integrations](Plugin-Integrations.md).
 
 ## Context and history
 
-- Each turn carries only a **compact snapshot** (name, health, hunger, game mode, dimension, position, facing, held item) plus places and goals; inventory, mobs, recipes, docs and vision are fetched by tools on demand.
-- History is isolated per player UUID and keeps only questions, final answers and tool names; older full rounds are dropped by a character budget (`history_rounds`, `context_char_budget`).
-- Images are never kept in history.
+- Turns include a compact snapshot, places and goals. Inventory, entities, recipes, server knowledge and vision are queried on demand.
+- History is isolated by UUID. It holds questions, answers, successful tool names and required protocol fields. Round and character budgets evict older turns. Images stay out of history.
+- With history enabled, up to 3 recent tool summaries help resolve references such as “the second one” for 120 seconds. They are available only in the same world while the tool is still allowed. Live actions require fresh verification.
 
 <!-- nav:bottom -->
 ---

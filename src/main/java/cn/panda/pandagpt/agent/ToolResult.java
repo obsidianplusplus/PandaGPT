@@ -2,18 +2,36 @@ package cn.panda.pandagpt.agent;
 
 import cn.panda.pandagpt.ai.AiRequest;
 
-/**
- * 工具执行结果，原样作为工具消息交给模型。
- *
- * @param image 可选图片；Agent 会在工具结果之后以用户消息的形式附上
- */
-public record ToolResult(String content, AiRequest.Image image) {
+/** The server records effects separately from the model-facing text. A preview is not a commit. */
+public record ToolResult(String content, AiRequest.Image image, State state, String reference) {
+    public enum State {
+        READ,
+        ERROR,
+        COMMITTED,
+        PARTIAL
+    }
+
+    public ToolResult(String content, AiRequest.Image image) {
+        this(content, image, content.startsWith("ERROR:") ? State.ERROR : State.READ, "");
+    }
+
     public static ToolResult ok(String content) {
         return new ToolResult(content, null);
     }
 
-    /** 失败结果；模型会看到错误原因并自行调整，而不是让整个回合失败。 */
     public static ToolResult error(String reason) {
-        return new ToolResult("ERROR: " + reason, null);
+        return new ToolResult("ERROR: " + reason, null, State.ERROR, "");
+    }
+
+    public static ToolResult committed(String content, String reference) {
+        return new ToolResult(content, null, State.COMMITTED, reference);
+    }
+
+    public static ToolResult partial(String content, String reference) {
+        return new ToolResult(content, null, State.PARTIAL, reference);
+    }
+
+    public boolean changed() {
+        return state == State.COMMITTED || state == State.PARTIAL;
     }
 }

@@ -8,7 +8,7 @@
 
 # 🤖 模型服务商
 
-PandaGPT 内置 **15 家**模型服务商，覆盖国际与国内主流平台，另外支持任意 OpenAI 兼容接口。切换服务商只需改一行配置并重载。
+PandaGPT 提供 **14 种服务商配置和 1 个自定义接口**。配置好目标服务商的密钥、地址与模型后，切换 `panda.model_selection.provider` 并重载即可。
 
 ## 一览
 
@@ -59,6 +59,12 @@ panda:
 | `model` | 模型名，只允许字母、数字和 `._:/-` |
 | `vision` | 是否把视觉采样的图片发给模型。关闭后 Agent 只拿到文字形式的观察结果（对象编号、方块、距离、实体），视觉功能仍然可用，只是看不到像素 |
 
+## 工具调用兼容性
+
+3.3.0 会在同一回合内逐步增加工具声明。请选支持多轮函数调用的模型，使用网关时保留工具名称、参数、调用编号、结果及下述协议字段。能进行普通文本聊天的接口也可能缺少工具能力。可先用 `panda 看看我的背包，做一把铁镐还差什么` 测试连续查询，再用 `panda 那斧头呢` 测试追问。
+
+模型的 `vision` 参数只控制是否发送图片。采样还需启用 `panda.vision.enabled` 并具有 `pandagpt.vision` 权限。准星工具 `inspect_target` 使用单射线，返回文字结果。
+
 ## 各家说明
 
 <details>
@@ -71,14 +77,14 @@ panda:
 <details>
 <summary><b>Google Gemini</b></summary>
 
-地址中的 `%s` 会被替换为模型名。密钥通过 `x-goog-api-key` 请求头发送。Gemini 3 的多轮函数调用要求原样带回“思考签名”（thoughtSignature），插件会自动保存并回传。
+地址中的 `%s` 会替换为模型名。密钥通过 `x-goog-api-key` 请求头发送。工具调用后，插件会在回合内原样带回响应中的 `thoughtSignature`。
 
 </details>
 
 <details>
 <summary><b>Anthropic Claude</b></summary>
 
-使用原生 Messages 接口（`x-api-key` + `anthropic-version` 请求头），不是兼容层。插件会把连续的工具结果合并为一条 user 消息，满足 Claude 对角色严格交替的要求；思考内容块不会展示给玩家。
+使用原生 Messages 接口和 `x-api-key`、`anthropic-version` 请求头。连续工具结果合并为一条 user 消息，错误结果标为 `is_error: true`。思考内容块不会展示给玩家。
 
 </details>
 
@@ -96,7 +102,7 @@ panda:
 
 - **豆包**：`model` 可以填写模型名或火山方舟的推理接入点 ID（`ep-...`）。
 - **通义千问**：想使用图片，请换成视觉模型（例如 `qwen-vl-plus`）并设置 `vision: true`。
-- **DeepSeek**：`deepseek-chat` 支持工具调用；推理模型的工具调用支持情况请以官方文档为准。
+- **DeepSeek** 使用 `provider: deepseek` 时，若模型返回 `reasoning_content`，插件会在后续带工具的请求中原样回传。开启历史且预算允许时，最终回复的这一字段也会随该轮一起暂存在会话内存。它不会作为答复显示、写入对话日志或存入游戏记忆。`custom` 和其他兼容接口不启用这种回传。
 
 </details>
 
@@ -110,7 +116,7 @@ OpenRouter 用一个密钥即可访问数百个模型，模型名写成 `厂商/
 <details>
 <summary><b>自定义兼容接口 <code>custom</code></b></summary>
 
-适用于任何实现了 OpenAI Chat Completions 与 `tools` 参数的服务，例如自建的 vLLM、LiteLLM、One API、New API 网关。必须填写 `api_url` 与 `model`，且地址必须是 HTTPS。
+适用于支持 `tools`、`tool_choice`（`auto` 和 `none`）及多轮结果回传的 OpenAI Chat Completions 兼容接口。必须填写 HTTPS `api_url` 与 `model`。
 
 </details>
 
@@ -123,11 +129,11 @@ OpenRouter 用一个密钥即可访问数百个模型，模型名写成 `厂商/
 | 国内网络 | 国内服务商直连；国际服务商可配置 `panda.proxy`（HTTP CONNECT 代理） |
 | 速度优先 | Groq，或各家的 flash / mini / turbo 系列 |
 
-> 💡 Agent 一个回合可能请求模型多次（默认最多 8 步）。可以在 `panda.agent.max_steps` 与 `max_tool_calls` 中控制成本，见 [配置参考](Configuration.md#agent)。
+> 每回合默认最多 8 个模型步骤，最后一步留给回答。最低值 2 只够一次工具阶段加最终回复。需要先查找工具、再调用并回答时请至少保留 3 步。详见[配置参考](Configuration.md#agent)。
 
 ## 网络与重试
 
-- 每个回合有总超时（`panda.requests.timeout_seconds`），包含重试与响应体读取。
+- `panda.requests.timeout_seconds` 限制单次模型请求，包含网络重试与读取响应。`panda.agent.turn_timeout_seconds` 限制整个回合，包括工具等待。
 - 只对 HTTP 429/502/503/504 与连接失败重试，遵守 `Retry-After`。重试只会重新获取模型回复，**不会重复执行工具**。
 - 响应体大小有上限（默认 1 MiB），错误信息不会包含原始响应、地址或密钥。
 - 代理：`panda.proxy` 支持 HTTP CONNECT 代理。使用账号密码时，需要在 JVM 参数中加入 `-Djdk.http.auth.tunneling.disabledSchemes=`，插件检测到未设置时会在控制台提醒。

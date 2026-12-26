@@ -10,6 +10,45 @@ import org.bukkit.inventory.*;
 import org.junit.jupiter.api.Test;
 
 class GoalProgressTest {
+    @Test
+    void itemNamesSupportCommonChineseAndEnglishButDoNotGuessUnknownOrAmbiguousItems() {
+        assertEquals("IRON_CHESTPLATE", GoalProgress.normalize("铁胸甲"));
+        assertEquals("IRON_PICKAXE", GoalProgress.normalize("鐵鎬"));
+        assertEquals("IRON_PICKAXE", GoalProgress.normalize(" minecraft:Iron-Pickaxe "));
+        assertEquals("DIAMOND_SWORD", GoalProgress.normalize("钻石剑"));
+        assertEquals("CRAFTING_TABLE", GoalProgress.normalize("合成台"));
+        assertEquals("CRAFTING_TABLE", GoalProgress.normalize("crafting table"));
+        assertEquals("CRAFTING_TABLE", GoalProgress.normalize("workbench"));
+        assertEquals("WOODEN_PICKAXE", GoalProgress.normalize("wood pick"));
+        assertEquals("GOLDEN_SWORD", GoalProgress.normalize("gold sword"));
+        assertEquals("COOKED_BEEF", GoalProgress.normalize("Steak"));
+        assertEquals("OAK_PLANKS", GoalProgress.normalize("橡木板"));
+        assertEquals("ENDER_CHEST", GoalProgress.normalize("末影箱"));
+        assertFalse(GoalProgress.valid(GoalProgress.normalize("木板")));
+        assertFalse(GoalProgress.valid(GoalProgress.normalize("air")));
+        assertFalse(GoalProgress.valid(GoalProgress.normalize("custom:iron_pickaxe")));
+    }
+
+    @Test
+    void exhaustedBudgetOrExcessiveBatchCountIsNotARecipeAbsenceOrMissingIngredient() {
+        var output = item(Material.STICK, 1);
+        var recipe = new RecipeKnowledge.Entry(output, List.of(mock(RecipeChoice.class)), "test", false);
+        ItemStack[] empty = {};
+        assertEquals(
+                "goal.incomplete",
+                GoalProgress.evaluate("STICK", 1, empty, empty, List.of(recipe), () -> false)
+                        .detail()
+                        .key());
+        assertEquals(
+                "goal.incomplete",
+                GoalProgress.evaluate("STICK", 17, empty, List.of(recipe))
+                        .detail()
+                        .key());
+        assertEquals(
+                "goal.no_recipe",
+                GoalProgress.evaluate("STICK", 1, empty, List.of()).detail().key());
+    }
+
     private ItemStack item(Material type, int amount) {
         var item = mock(ItemStack.class);
         when(item.getType()).thenReturn(type);

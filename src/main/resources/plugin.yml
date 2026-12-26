@@ -1,5 +1,5 @@
 name: PandaGPT
-version: '3.2.0'
+version: '3.3.0'
 main: cn.panda.pandagpt.ChatGPTIntegration
 api-version: '26.3'
 softdepend: [Vault, PlaceholderAPI, LuckPerms, WorldGuard, GriefPrevention, Towny, Lands, Essentials, CoreProtect, mcMMO, AuraSkills, Citizens, Shopkeepers, Quests, BentoBox, ItemsAdder, Oraxen, Jobs, Multiverse-Core]
@@ -8,7 +8,7 @@ website: https://github.com/obsidianplusplus/PandaGPT
 commands:
   pandaadmin:
     description: 重载配置、查看状态或清除全部会话。
-    usage: /pandaadmin <reload|status|clearchat>
+    usage: /pandaadmin <reload|status [player]|clearchat>
     permission: pandagpt.admin
 permissions:
   pandagpt.use:

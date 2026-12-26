@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -40,6 +42,53 @@ public final class ActionController {
     }
 
     private record Pending(String code, long expires, List<String> commands) {}
+
+    public enum Dispatch {
+        ACCEPTED,
+        REJECTED,
+        PERMISSION_DENIED,
+        FAILED,
+        INVALID,
+        SKIPPED,
+        PARTIAL
+    }
+
+    /** One result per command, in proposal order. ACCEPTED only describes Bukkit dispatch. */
+    public record DispatchReport(Dispatch status, List<Dispatch> results) {
+        public DispatchReport {
+            results = List.copyOf(results);
+        }
+
+        public int accepted() {
+            return (int) results.stream()
+                    .filter(result -> result == Dispatch.ACCEPTED)
+                    .count();
+        }
+    }
+
+    // A model decision must be backed by an unambiguous whole player reply.
+    // Questions, quotations, mixed instructions and conditional approvals fall back to the buttons.
+    private static final Pattern APPROVE =
+            Pattern.compile("(?:(?:好的?|行|可以|嗯|确认|那就|那)[，, ]*)?(?:请)?(?:帮我)?(?:确认)?(?:执行|运行|提交|同意)(?:吧|一下|命令|这个命令)?"
+                    + "|好[的啊]?|行|可以|确认|确定|同意|没问题|ok(?:ay)?|yes|confirm|go ahead|do it|(?:please )?(?:run|execute)(?: it)?"
+                    + "|(?:yes|ok)[, ]+(?:please|go ahead|do it)|はい|확인|sí|sim|oui|ja|да|نعم|हाँ");
+    private static final Pattern DECLINE =
+            Pattern.compile("(?:那就|那|请|先)?(?:算了|不用了?|取消|拒绝|不要|别执行|不执行|不要执行|不用执行|停止执行)(?:吧|命令|这个命令)?"
+                    + "|no|cancel(?: it)?|do not (?:run|execute)(?: it)?|never mind|いいえ|취소|não|non|nein|нет|لا|नहीं");
+
+    public static boolean matchesDecision(String message, String decision) {
+        if (message == null || message.length() > 100) return false;
+        String reply = message.strip()
+                .toLowerCase(Locale.ROOT)
+                .replaceFirst("[。.!！]+$", "")
+                .strip()
+                .replace("執行", "执行")
+                .replace("確認", "确认")
+                .replace("請", "请")
+                .replace("幫", "帮");
+        return ("confirm".equals(decision) && APPROVE.matcher(reply).matches())
+                || ("cancel".equals(decision) && DECLINE.matcher(reply).matches());
+    }
 
     private final Map<UUID, Pending> pending = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
@@ -84,11 +133,12 @@ public final class ActionController {
 
     /** 校验并展示提案；新提案会替换该玩家尚未确认的旧提案。 */
     public void propose(Player player, List<ProposedCommand> actions) {
-        pending.remove(player.getUniqueId());
+        // A clarification does not replace a still valid proposal or extend its deadline.
         if (actions.isEmpty()) {
             return;
         }
         if (!enabled(player)) {
+            pending.remove(player.getUniqueId());
             Lang.send(player, Prefix.PANDA, NamedTextColor.YELLOW, "action.disabled");
             return;
         }
@@ -143,12 +193,13 @@ public final class ActionController {
         player.sendMessage(confirm.append(Component.text(" "))
                 .append(cancel)
                 .append(Component.text(
-                        " " + Lang.text(player, "action.confirm_hint", ttl.toSeconds()), NamedTextColor.GRAY)));
+                        " " + Lang.text(player, "action.reply_hint", ttl.toSeconds(), settings.trigger()),
+                        NamedTextColor.GRAY)));
         logger.event(owner, "action_proposed count=" + commands.size());
     }
 
     /** 核对确认码后按顺序派发；任何一步被拒绝或出错都会停止剩余命令。 */
-    public void confirm(Player player, String code) {
+    public DispatchReport confirm(Player player, String code) {
         Pending action = pending.get(player.getUniqueId());
         long now = clock.millis();
         if (action == null || !action.code.equals(code) || now >= action.expires) {
@@ -156,37 +207,47 @@ public final class ActionController {
                 pending.remove(player.getUniqueId());
             }
             Lang.send(player, Prefix.PANDA, NamedTextColor.YELLOW, "action.code_invalid");
-            return;
+            return new DispatchReport(Dispatch.INVALID, List.of());
         }
         // 派发前先消费提案，即使后续抛出异常也无法重放。
         pending.remove(player.getUniqueId());
-        if (!enabled(player) || !player.isOnline() || !player.hasPermission("pandagpt.use")) {
-            return;
-        }
+        List<Dispatch> results = new ArrayList<>();
+        Dispatch status = Dispatch.ACCEPTED;
         for (String command : action.commands) {
+            if (status != Dispatch.ACCEPTED) {
+                results.add(Dispatch.SKIPPED);
+                continue;
+            }
             try {
                 CommandPolicy.validate(command, settings.allowedCommands(), settings.blockedCommands());
-                if (!permitted(player, command)) {
-                    Lang.send(player, Prefix.PANDA, NamedTextColor.RED, "action.permission_changed");
-                    break;
+                if (!player.isOnline()
+                        || !enabled(player)
+                        || !player.hasPermission("pandagpt.use")
+                        || !permitted(player, command)) {
+                    status = Dispatch.PERMISSION_DENIED;
+                } else {
+                    status = player.performCommand(command) ? Dispatch.ACCEPTED : Dispatch.REJECTED;
                 }
-                boolean accepted = player.performCommand(command);
-                // Bukkit 返回 true 只表示命令被接受派发，并不证明游戏动作成功。
+            } catch (RuntimeException e) {
+                status = Dispatch.FAILED;
+            }
+            results.add(status);
+            logger.event(player.getUniqueId(), "action_dispatch status=" + status);
+            if (player.isOnline()) {
                 Lang.send(
                         player,
                         Prefix.PANDA,
-                        accepted ? NamedTextColor.GREEN : NamedTextColor.RED,
-                        accepted ? "action.dispatched" : "action.not_accepted");
-                logger.event(player.getUniqueId(), "action_dispatch accepted=" + accepted);
-                if (!accepted) {
-                    break;
-                }
-            } catch (RuntimeException e) {
-                logger.event(player.getUniqueId(), "action_dispatch_error");
-                Lang.send(player, Prefix.PANDA, NamedTextColor.RED, "action.dispatch_error");
-                break;
+                        status == Dispatch.ACCEPTED ? NamedTextColor.GREEN : NamedTextColor.RED,
+                        switch (status) {
+                            case ACCEPTED -> "action.dispatched";
+                            case REJECTED -> "action.not_accepted";
+                            case PERMISSION_DENIED -> "action.permission_changed";
+                            default -> "action.dispatch_error";
+                        });
             }
         }
+        if (status != Dispatch.ACCEPTED && results.contains(Dispatch.ACCEPTED)) status = Dispatch.PARTIAL;
+        return new DispatchReport(status, results);
     }
 
     private void cancelByPlayer(Player player, String code) {
@@ -215,12 +276,15 @@ public final class ActionController {
         return hasPending(player) ? pending.get(player).commands : List.of();
     }
 
+    /** Internal version binding. Never put this code in the model request or logs. */
+    public String pendingCode(UUID player) {
+        return hasPending(player) ? pending.get(player).code : null;
+    }
+
     /** 玩家用自然语言同意时确认动作，与点击确认按钮等价。 */
-    public void confirmPending(Player player) {
+    public DispatchReport confirmPending(Player player) {
         Pending action = pending.get(player.getUniqueId());
-        if (action != null) {
-            confirm(player, action.code);
-        }
+        return action != null ? confirm(player, action.code) : new DispatchReport(Dispatch.INVALID, List.of());
     }
 
     public void cancel(UUID player) {

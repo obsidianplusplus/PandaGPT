@@ -11,7 +11,7 @@ tools: set_goal, clear_goal, goal_status
 
 只在玩家表达自己的打算时：“我想做一把铁镐”“我要去挖矿”“帮我盯着，凑 32 个铁锭”。“铁镐怎么做”只是提问，不要设定。
 
-- item 用 Minecraft 物品 ID（IRON_PICKAXE、TORCH、BREAD……），玩家说中文名时自行换算。
+- item 支持常用中文名、英文名和 Minecraft 物品 ID，优先使用明确的 ID（IRON_PICKAXE、TORCH、BREAD 等）。存在歧义时先澄清。
 - 数量 1 到 64，默认 1。
 - 设定后顺手用 crafting 技能看看材料够不够，给出第一步行动。
 

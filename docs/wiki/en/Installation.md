@@ -21,7 +21,7 @@
 
 ### 1️⃣ Install the plugin
 
-Download `PandaGPT-3.2.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
+Download `PandaGPT-3.3.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
 
 The first start creates:
 
@@ -44,7 +44,7 @@ Edit `plugins/PandaGPT/config.yml`, pick a provider and paste its key:
 ```yaml
 panda:
   model_selection:
-    provider: 'openai'          # any of the 15 providers
+    provider: 'openai'          # 14 provider presets or custom
     openai:
       api_key: 'sk-...'
       model: 'gpt-4.1-mini'
@@ -104,9 +104,13 @@ Only entries named `vanilla-<version>.zip` are downloaded; your own packs are ne
 
 A legacy Gemini URL's `?key=%s` is stripped automatically; the key is now sent in a request header.
 
+### Upgrading from 3.2.0
+
+Stop the server and back up the data folder and old JAR. Keep one active PandaGPT JAR. `config_version` remains 3. Existing cooldowns are preserved. Set `panda.cooldown` to `1000` for the new default. When prompt or skill files match the old defaults, the loader uses the new bundled content without changing the files on disk. In `/pandaadmin status`, `bundled_updates` counts these upgrades. `custom_templates` lists differing overrides. Review local instructions for commands, permissions and receipts.
+
 ### Runtime upgrade behavior
 
-On startup, upgrading fills missing `panda.agent.runtime` defaults and copies `prompts/runtime.md` if absent. Existing custom system/proactive prompts and skill files are preserved. The runtime template is appended to conversation and proactive turns. An older custom core `panda` skill can use the three runtime tools when enabled even if its header omits their names.
+On startup, upgrading fills missing `panda.agent.runtime` defaults and copies `prompts/runtime.md` if absent. Existing custom system/proactive prompts and skill files are preserved. The runtime template is appended to conversation and proactive turns. An older custom core `panda` skill can use the four runtime tools when enabled even if its header omits their names.
 
 Defaults let AI schedule up to 3 automatic follow-up turns for a multi-step request; each turn can make multiple model calls. To keep plans without automatic checks, set `panda.agent.runtime.max_follow_ups: 0`; to disable the runtime, set `panda.agent.runtime.enabled: false`. Disabled or unavailable routine AI proactive turns now stay silent instead of sending canned fallback text. Immediate local-risk alerts still use the action bar.
 
@@ -120,7 +124,7 @@ Reloads and restarts clear working plans and pending checks rather than restorin
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-The JAR is written to `target/PandaGPT-3.2.0.jar`. See [Development](Development.md) for details.
+The JAR is written to `target/PandaGPT-3.3.0.jar`. See [Development](Development.md) for details.
 
 <!-- nav:bottom -->
 ---

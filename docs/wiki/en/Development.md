@@ -53,7 +53,7 @@ cn.panda.pandagpt
 
 1. Define ordinary synchronous tools with `AgentTool.of`; use `AgentTool.async` for multi-tick or asynchronous results. Unmarked tools form serial execution barriers.
 2. Only independent reads should use `readOnlyOf`, `readOnlyAsync` or the `readOnly` wrapper to declare `independentRead()`. Never label gameplay/player mutations as queries.
-3. Register the tool in `ToolRegistry` and list it under a skill's `tools:`. The three built-in runtime tools have separate compatibility handling for old core headers.
+3. Register the tool in `ToolRegistry` and list it under a skill's `tools:`. The four built-in runtime tools have separate compatibility handling for old core headers.
 4. Proactive turns automatically consider independent reads from enabled skills and check permission and `available`. `AssistantService.PROACTIVE_TOOLS` retains compatibility for older reads; new independent queries need no extra manual entry there.
 5. Tool entry still runs on the server thread. Copy Bukkit data before handing immutable values to background work. Returned futures must support cancellation; tools must not continue mutating the world after returning.
 6. `SkillLibraryTest` checks ownership. Add meaningful permission-change, failure, size and cancellation coverage as appropriate; independent queries also need concurrency-bound and result-order checks.

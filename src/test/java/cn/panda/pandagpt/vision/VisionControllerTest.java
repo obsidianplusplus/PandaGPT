@@ -114,6 +114,72 @@ class VisionControllerTest {
     }
 
     @Test
+    void inspectTargetUsesOneBudgetedRayWithoutTexturesImagesOrUnsentReads() throws Exception {
+        Fixture f = fixture();
+        var config = TestSupport.config();
+        config.set("panda.vision.textures.enabled", true);
+        var settings = Settings.load(config);
+        var perception = mock(cn.panda.pandagpt.perception.PerceptionController.class);
+        try (var vision = new VisionController(f.plugin, settings.vision(), folder)) {
+            vision.attach(perception, settings.perception());
+            when(f.player.hasPermission("pandagpt.vision")).thenReturn(false);
+            assertTrue(vision.inspectTarget(f.player).isCompletedExceptionally());
+            when(f.player.hasPermission("pandagpt.vision")).thenReturn(true);
+            var request = vision.inspectTarget(f.player);
+            vision.tick(new cn.panda.pandagpt.performance.TickBudget(0, 8192, true));
+            assertFalse(request.isDone());
+            vision.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+            var capture = request.get(5, TimeUnit.SECONDS);
+            assertNull(capture.image());
+            assertFalse(capture.saved());
+            assertEquals(1, capture.observation().camera().width());
+            assertEquals(1, capture.observation().camera().height());
+            assertTrue(capture.summary().contains("Unknown"));
+            assertTrue(capture.observation().observedBlocks().isEmpty());
+            verify(perception).acceptTarget(f.player, capture.observation());
+            verify(perception, never()).accept(any(), any());
+            verify(f.world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
+            assertFalse(java.nio.file.Files.exists(folder.resolve("captures")));
+        }
+    }
+
+    @Test
+    void inspectTargetReturnsTheFirstHitAndTheCaptureScopedRegion() throws Exception {
+        Fixture f = fixture();
+        when(f.player.getSentChunkKeys()).thenReturn(Set.of(BlockRaycaster.chunkKey(0, 0)));
+        when(f.world.isChunkLoaded(0, 0)).thenReturn(true);
+        when(f.world.getMaxHeight()).thenReturn(320);
+        var air = mock(org.bukkit.block.Block.class);
+        var wall = mock(org.bukkit.block.Block.class);
+        var data = mock(org.bukkit.block.data.BlockData.class);
+        var empty = spy(org.bukkit.Material.AIR);
+        var solid = spy(org.bukkit.Material.STONE);
+        doReturn(true).when(empty).isAir();
+        doReturn(false).when(solid).isAir();
+        when(air.getType()).thenReturn(empty);
+        when(wall.getType()).thenReturn(solid);
+        when(wall.getBlockData()).thenReturn(data);
+        when(data.getAsString()).thenReturn("minecraft:stone");
+        when(data.getMapColor()).thenReturn(org.bukkit.Color.GRAY);
+        when(f.world.getBlockAt(anyInt(), anyInt(), anyInt())).thenReturn(air);
+        when(f.world.getBlockAt(0, 64, 2)).thenReturn(wall);
+        when(wall.rayTrace(any(), any(), anyDouble(), eq(org.bukkit.FluidCollisionMode.ALWAYS)))
+                .thenReturn(new org.bukkit.util.RayTraceResult(
+                        new org.bukkit.util.Vector(.5, 64.5, 2), wall, org.bukkit.block.BlockFace.NORTH));
+        try (var vision = new VisionController(f.plugin, f.settings.vision(), folder)) {
+            var request = vision.inspectTarget(f.player);
+            vision.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+            var capture = request.get(5, TimeUnit.SECONDS);
+            assertTrue(capture.summary()
+                    .contains("capture=" + capture.observation().captureId()));
+            assertTrue(capture.summary().contains("#1 STONE"));
+            assertEquals(
+                    "minecraft:stone", capture.observation().surfaces().get(1).state());
+            verify(f.world, never()).getBlockAt(0, 64, 3);
+        }
+    }
+
+    @Test
     void captureNeedsPermissionAndMovementCancelsTheJob() {
         Fixture f = fixture();
         try (var vision = new VisionController(f.plugin, f.settings.vision(), folder)) {
@@ -133,6 +199,12 @@ class VisionControllerTest {
                     ((cn.panda.pandagpt.i18n.Localized) error.getCause())
                             .localized()
                             .key());
+            var retry = vision.look(f.player, false);
+            assertFalse(retry.isDone());
+            when(f.player.getEyeLocation()).thenReturn(new Location(f.world, 20, 64.5, .5));
+            vision.tick();
+            assertTrue(retry.isCompletedExceptionally());
+            assertTrue(vision.look(f.player, false).isCompletedExceptionally());
             verify(f.world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
         }
     }

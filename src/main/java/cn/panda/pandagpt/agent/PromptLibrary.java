@@ -38,8 +38,11 @@ public final class PromptLibrary {
                 if (Files.size(custom) > MAX_BYTES) {
                     throw new LocalizedIOException("config.prompt_invalid", name + ".md");
                 }
-                templates.put(name, Files.readString(custom, StandardCharsets.UTF_8));
-                continue;
+                String text = Files.readString(custom, StandardCharsets.UTF_8);
+                if (!BundledDefaults.legacy("prompts/" + name + ".md", text)) {
+                    templates.put(name, text);
+                    continue;
+                }
             }
             try (InputStream in = PromptLibrary.class.getClassLoader().getResourceAsStream("prompts/" + name + ".md")) {
                 if (in == null) {

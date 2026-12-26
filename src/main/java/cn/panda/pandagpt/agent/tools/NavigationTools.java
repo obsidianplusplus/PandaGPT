@@ -37,12 +37,11 @@ public final class NavigationTools {
                         object(),
                         p -> plugin.features() != null,
                         null,
-                        (context, args) -> ToolResult.ok(
-                                plugin.features()
-                                                .guidance()
-                                                .stop(context.player().getUniqueId())
-                                        ? "Guidance stopped."
-                                        : "No guidance was active.")),
+                        (context, args) -> plugin.features()
+                                        .guidance()
+                                        .stop(context.player().getUniqueId())
+                                ? ToolResult.committed("Guidance stopped.", "")
+                                : ToolResult.ok("No guidance was active.")),
                 AgentTool.of(
                         "map_link",
                         "A clickable web-map link for the player's position or given coordinates (only when the server "
@@ -85,7 +84,7 @@ public final class NavigationTools {
                                     Integer.parseInt(coords.group(2)),
                                     Integer.parseInt(coords.group(3)) + .5,
                                     until));
-            return ToolResult.ok("Guiding the player to " + target + ".");
+            return ToolResult.committed("Guiding the player to " + target + ".", target);
         }
         if (target.equalsIgnoreCase("death")) {
             var death = features.deaths().last(player.getUniqueId());
@@ -102,7 +101,9 @@ public final class NavigationTools {
                                     death.position().y(),
                                     death.position().z() + .5,
                                     until));
-            return ToolResult.ok("Guiding the player to their death point at " + death.position() + ".");
+            return ToolResult.committed(
+                    "Guiding the player to their death point at " + death.position() + ".",
+                    death.position().toString());
         }
         if (plugin.perception() == null) {
             return ToolResult.error("Place memory is disabled.");
@@ -121,7 +122,7 @@ public final class NavigationTools {
                                 place.position().y(),
                                 place.position().z() + .5,
                                 until));
-        return ToolResult.ok("Guiding the player to " + place.name() + " at " + place.position() + ".");
+        return ToolResult.committed("Guiding the player to " + place.name() + " at " + place.position() + ".", "");
     }
 
     private NavigationTools() {}

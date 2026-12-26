@@ -21,6 +21,7 @@ import java.util.logging.SimpleFormatter;
  */
 public final class PandaLogger implements AutoCloseable {
     private final Logger log;
+    private final UUID sessionSalt = UUID.randomUUID();
     private final Settings settings;
     private final Handler handler;
     private final ThreadPoolExecutor writer;
@@ -55,7 +56,15 @@ public final class PandaLogger implements AutoCloseable {
         }
         String bounded = FormatUtil.truncate(event, 32768);
         try {
-            writer.execute(() -> log.info("player=" + player + " " + sanitize(bounded)));
+            writer.execute(() -> {
+                String tag = player == null
+                        ? "server"
+                        : UUID.nameUUIDFromBytes((sessionSalt.toString() + player)
+                                        .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                                .toString()
+                                .substring(0, 12);
+                log.info("session=" + tag + " " + sanitize(bounded));
+            });
         } catch (RejectedExecutionException e) {
             // 绝不在调用线程上执行文件 I/O；队列满时只计数。
             dropped.incrementAndGet();

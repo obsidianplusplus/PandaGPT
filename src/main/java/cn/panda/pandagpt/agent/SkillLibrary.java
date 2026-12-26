@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -85,10 +86,13 @@ public final class SkillLibrary {
     private static final int MAX_SKILLS = 64;
     private static final int MAX_BYTES = 16384;
 
+    private static final Pattern FUNCTION_NAME = Pattern.compile("[a-z][a-z0-9_]*");
     private final Map<String, Skill> skills;
+    private final Set<String> knownTools;
 
-    private SkillLibrary(Map<String, Skill> skills) {
-        this.skills = Map.copyOf(skills);
+    private SkillLibrary(Map<String, Skill> skills, Set<String> knownTools) {
+        this.skills = Collections.unmodifiableMap(new LinkedHashMap<>(skills));
+        this.knownTools = Set.copyOf(knownTools);
     }
 
     /**
@@ -105,6 +109,7 @@ public final class SkillLibrary {
     public static SkillLibrary load(Path folder, Set<String> disabled, java.util.function.Predicate<String> available)
             throws IOException {
         Map<String, Skill> skills = new LinkedHashMap<>();
+        Set<String> known = new java.util.HashSet<>();
         for (String name : BUILT_IN) {
             try (InputStream in = SkillLibrary.class.getClassLoader().getResourceAsStream("skills/" + name + ".md")) {
                 if (in == null) {
@@ -112,6 +117,7 @@ public final class SkillLibrary {
                 }
                 Skill skill = parse(new String(in.readAllBytes(), StandardCharsets.UTF_8), name + ".md");
                 skills.put(skill.name(), skill);
+                known.addAll(skill.tools());
             }
         }
         if (folder != null && Files.isDirectory(folder)) {
@@ -120,10 +126,11 @@ public final class SkillLibrary {
                     if (Files.size(file) > MAX_BYTES) {
                         throw new LocalizedIOException("config.skill_invalid", file.getFileName());
                     }
-                    Skill skill = parse(
-                            Files.readString(file, StandardCharsets.UTF_8),
-                            file.getFileName().toString());
+                    String source = Files.readString(file, StandardCharsets.UTF_8);
+                    if (BundledDefaults.legacy("skills/" + file.getFileName(), source)) continue;
+                    Skill skill = parse(source, file.getFileName().toString());
                     skills.put(skill.name(), skill);
+                    known.addAll(skill.tools());
                 }
             }
         }
@@ -134,7 +141,7 @@ public final class SkillLibrary {
         if (skills.size() > MAX_SKILLS) {
             throw new LocalizedIOException("config.skill_invalid", "skills/");
         }
-        return new SkillLibrary(skills);
+        return new SkillLibrary(skills, known);
     }
 
     /** 解析一个技能文件；头部缺失或字段非法时报告文件名。 */
@@ -174,8 +181,26 @@ public final class SkillLibrary {
                 .map(String::strip)
                 .filter(s -> !s.isEmpty())
                 .toList();
+        String keywords = header.getOrDefault("keywords", "").strip();
+        if (keywords.startsWith("[") && keywords.endsWith("]")) {
+            keywords = keywords.substring(1, keywords.length() - 1);
+        }
+        List<String> cues = Arrays.stream(keywords.split("[,，]"))
+                .map(String::strip)
+                .filter(k -> !k.isEmpty())
+                .distinct()
+                .toList();
+        if (cues.size() > 32 || cues.stream().anyMatch(k -> k.length() > 64)) {
+            throw new LocalizedIOException("config.skill_invalid", file);
+        }
         return new Skill(
-                name, description, body, tools, Boolean.parseBoolean(header.getOrDefault("always", "false")), requires);
+                name,
+                description,
+                body,
+                tools,
+                Boolean.parseBoolean(header.getOrDefault("always", "false")),
+                requires,
+                cues);
     }
 
     public Skill get(String name) {
@@ -195,27 +220,72 @@ public final class SkillLibrary {
 
     /** 系统提示中的技能目录：常驻技能放全文，其余只放名称与简介。 */
     public String catalog() {
+        return catalog(enabledTools());
+    }
+
+    static boolean visible(Skill skill, Set<String> available) {
+        return skill.tools().isEmpty() || skill.tools().stream().anyMatch(available::contains);
+    }
+
+    private boolean supported(String line, Set<String> available) {
+        var names = FUNCTION_NAME.matcher(line);
+        while (names.find()) {
+            String name = names.group();
+            if (knownTools.contains(name) && !available.contains(name)) return false;
+        }
+        return true;
+    }
+
+    /** 去掉指向不可调用工具的示例，尤其是只读主动回合中的写操作。 */
+    String instructions(Skill skill, Set<String> available) {
+        StringBuilder out = new StringBuilder();
+        if (!skill.tools().isEmpty()) {
+            out.append("本轮可用工具：")
+                    .append(String.join(
+                            ", ",
+                            skill.tools().stream().filter(available::contains).toList()))
+                    .append('\n');
+        }
+        skill.instructions()
+                .lines()
+                .filter(line -> supported(line, available))
+                .forEach(line -> out.append(line).append('\n'));
+        return out.toString().strip();
+    }
+
+    private String summary(Skill skill, Set<String> available) {
+        if (available.containsAll(skill.tools()) && supported(skill.description(), available)) {
+            return skill.description();
+        }
+        List<String> tools = skill.tools().stream().filter(available::contains).toList();
+        if (tools.isEmpty()) return "按需读取说明";
+        if (tools.equals(List.of("recall_surroundings"))) return "仅能回顾已有环境观察，无法获取新画面。";
+        if (tools.equals(List.of("list_server_commands"))) return "只可查询命令用法，无法代为提交命令。";
+        return "本轮仅支持 " + String.join(", ", tools);
+    }
+
+    /** 目录基于当前玩家的权限和本回合类型，路由缩减不改变授权范围。 */
+    public String catalog(Set<String> available) {
         StringBuilder always = new StringBuilder();
         StringBuilder optional = new StringBuilder();
         for (Skill skill : skills.values()) {
+            if (!visible(skill, available)) continue;
             if (skill.always()) {
                 always.append("\n## Skill: ")
                         .append(skill.name())
                         .append('\n')
-                        .append(skill.instructions())
+                        .append(instructions(skill, available))
                         .append('\n');
             } else {
                 optional.append("- ")
                         .append(skill.name())
                         .append(": ")
-                        .append(skill.description())
+                        .append(summary(skill, available))
                         .append('\n');
             }
         }
-        return always
-                + (optional.isEmpty()
-                        ? ""
-                        : "\nLoadable skills (call load_skill with the name to read full instructions before relying on "
-                                + "them):\n" + optional);
+        if (!available.contains("look")) always.append("\n本轮不能获取新画面。不要声称看到了屏幕中的对象。\n");
+        if (!available.contains("propose_command")) always.append("\n本轮不能代玩家提案或执行新命令。\n");
+        return always + (optional.isEmpty() ? "" : "\n按需技能（load_skill 读取说明并展开本轮获准的工具，find_tools 可按目的搜索）：\n" + optional);
     }
 }

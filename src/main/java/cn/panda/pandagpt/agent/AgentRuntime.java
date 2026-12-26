@@ -63,16 +63,18 @@ public final class AgentRuntime {
             if (evidence == null || evidence.isBlank() || evidence.length() > 4000) {
                 throw new IllegalArgumentException("A complete current player request is required.");
             }
-            if (!evidence.equals(authorization)) remaining = settings.maxFollowUps();
+            if (!evidence.equals(authorization) && (!this.objective.equals(objective) || completed()))
+                remaining = settings.maxFollowUps();
             authorization = evidence;
         } else if (this.objective.isEmpty() || !this.objective.equals(objective)) {
             throw new IllegalArgumentException("Proactive turns may only update the existing player's objective.");
         }
+        boolean replacing = !this.objective.equals(objective);
         this.objective = objective;
         this.activity = activity;
         this.steps = List.copyOf(steps);
         revision++;
-        wake = null;
+        if (replacing || completed()) wake = null;
     }
 
     public void schedule(int seconds, Trigger trigger, String reason, String baseline, long now) {
@@ -103,6 +105,17 @@ public final class AgentRuntime {
         wake = null;
         remaining--;
         return result;
+    }
+
+    /** Requeue only a wake which failed admission on this main-thread turn. */
+    public void defer(Wake rejected, long now) {
+        if (wake != null
+                || rejected == null
+                || completed()
+                || rejected.expiresAt() <= now
+                || remaining >= settings.maxFollowUps()) return;
+        wake = new Wake(rejected.reason(), rejected.trigger(), now + 3000, rejected.expiresAt(), rejected.baseline());
+        remaining++;
     }
 
     public void cancelFollowUp() {

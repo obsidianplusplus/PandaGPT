@@ -28,7 +28,15 @@ Simple questions can still receive direct answers without a plan. The runtime do
 [Panda] Quiet mode is on.
 ```
 
-These are illustrative responses, not fixed scripts or a promise to follow up every time. The model must query real data and may send nothing when evidence or useful progress is missing. A new question from the same player cancels the older background turn and pending check; the old plan can still help the new turn understand context.
+These examples illustrate possible replies. The model should check real data and may stay silent when evidence or useful progress is missing. A new question interrupts a running background turn. Ordinary follow-ups preserve pending checks. To change the follow-up, tell Panda explicitly.
+
+| Player request | Effect on the working plan |
+|---|---|
+| `panda what materials are missing?` | Clarify or update progress while keeping a check for the same objective |
+| `panda stop checking in` | `stop_plan(mode=check_only)` cancels a pending check and keeps the plan and progress |
+| `panda end this temporary plan` | `stop_plan(mode=all)` ends the plan and cancels the check |
+
+Both stop options require a player request. They leave separate reminders, tracked goals, notes and game memory intact.
 
 ## From request to reevaluation
 
@@ -45,7 +53,7 @@ flowchart TD
     D -->|nothing useful to say proactively| S["stay_silent ends this turn"]
 ```
 
-Working state contains the original player request, one objective, 1–8 steps, progress, the model's activity interpretation and a remaining follow-up allowance. It does not store the model's hidden reasoning.
+A working plan contains the complete request supplied by the server, one objective, 1–8 steps, progress, an activity interpretation and a remaining allowance. At most one step can be `in_progress`. `update_plan` takes `objective`, `activity` and `steps`. Omit the legacy `request_evidence` field.
 
 | Task phase | Meaning |
 |---|---|
@@ -64,9 +72,9 @@ Activity and progress are revisable model interpretations, not new persistent-me
 | `timer` | After the minimum delay, wait for an available opportunity to evaluate once | Recheck preparation progress later |
 | `state_change` | After the delay, the current fact snapshot differs from the scheduling snapshot | Wait for movement, supplies or existing goal progress to change |
 
-Change detection compares the compact snapshot, 16-block position sectors, world and existing perception goal/activity information. Turning the camera alone does not trigger a check. It does not watch every inventory slot or all plugin events; detailed equipment, trades, jobs and quests still require the relevant tools.
+Detection compares a compact snapshot, 16-block sectors, world, an inventory summary based on storage item types and counts, and existing goal and activity data. Turning alone cannot trigger a check. Details such as enchantments and external plugin data still require tools.
 
-Each check is scheduled once. Another needs an explicit model schedule and remaining allowance. Updating a plan cancels the older pending check. `stay_silent` immediately ends the current turn; a previously scheduled, still-valid check may remain pending.
+Only one check can be pending. Rescheduling replaces its time and condition. Changing the objective or completing the plan clears the old check. Routine progress updates on the same objective preserve it. `stay_silent` ends the current turn and can leave a valid check pending.
 
 Checks are not punctual reminders: server load, player rotation, combat or building, pending command confirmations, foreground questions and queue capacity can delay them. A check expires 30 minutes after its due time, while session expiry or capacity eviction can cancel it earlier. Use [reminders](Creative-Features.md#-reminders) for requests such as "remind me in ten minutes."
 
@@ -84,7 +92,7 @@ panda:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `panda.agent.runtime.enabled` | `true` | Enable working plans, the runtime prompt and its three tools; the core `panda` skill is also required |
+| `panda.agent.runtime.enabled` | `true` | Enable working plans, the runtime prompt and its four tools. Requires the core `panda` skill |
 | `panda.agent.runtime.follow_up_min_seconds` | 60 | Minimum delay the model may choose, from 30–1800 seconds; any single delay is at most 1800 seconds |
 | `panda.agent.runtime.max_follow_ups` | 3 | Automatic follow-up turns for the current player request, from 0–6; proactive turns cannot refill it |
 | `panda.agent.proactive` | `true` | Allow routine AI proactive turns; disabling it does not send canned text instead |
@@ -114,11 +122,11 @@ Runtime data, recent conversation and relevant memories may enter the model cont
 
 ## Troubleshooting missing follow-ups
 
-1. Run `/pandaadmin status` and inspect `configured`, `runtime`, `follow_ups`, `proactive_active` and the queue. These are service-level fields, not a player's complete plan.
+1. Run `/pandaadmin status` and inspect `configured`, `runtime`, `follow_ups`, `proactive_active` and the queue. Use `/pandaadmin status <online-player>` to inspect tool availability for one player.
 2. Check whether the model actually called `schedule_follow_up`. Creating a plan does not schedule a check, and `follow_ups: 0` can also mean a check has started or finished.
 3. Check the core `panda` skill, runtime/proactive switches, permission and quiet mode. Proactive checks do not start before assistance state has loaded.
-4. For `state_change`, verify the delay has elapsed and the current snapshot differs. Changes to an inventory slot outside the snapshot may not trigger it.
-5. Check the allowance and whether a new question, clear, reload, expiry or capacity eviction canceled the check.
+4. For `state_change`, check that the delay has elapsed and the snapshot still differs. Changing only enchantments may have no effect.
+5. Check the remaining allowance, plan completion or replacement, explicit cancellation and any session clearing, reload, expiry or eviction.
 6. The model may choose silence. Model failures, invalid conditions or changed snapshots before delivery also discard results; no message does not necessarily indicate a fault.
 
 <!-- nav:bottom -->

@@ -59,7 +59,7 @@ public record AgentSettings(
 
     public static AgentSettings load(FileConfiguration c) {
         return new AgentSettings(
-                number(c, "max_steps", 8, 1, 16),
+                Math.max(2, number(c, "max_steps", 8, 1, 16)),
                 number(c, "max_tool_calls", 16, 1, 48),
                 number(c, "turn_timeout_seconds", 120, 10, 600),
                 number(c, "max_tool_result_chars", 6000, 500, 32000),

@@ -8,11 +8,21 @@
 
 # 👁️ Vision & Perception
 
-Without any client mod, PandaGPT **reconstructs the player's first-person view on the server**: it raycasts blocks pixel by pixel, shades them with vanilla resource-pack models and textures, and hands the image to a vision-capable model.
+PandaGPT can identify a block under the crosshair or reconstruct a first-person view using resource-pack models and textures. Both work on the server without a client mod.
+
+## Choosing an observation
+
+| Player question | Tool | Scope |
+|---|---|---|
+| “What block am I pointing at?” | `inspect_target` | One ray from the eyes through the crosshair. A hit returns block state, distance, coordinates, a capture ID and region `#1`. It needs no texture pack and renders or saves no images. |
+| “What's that on the left?” “Can I walk forward?” | `look` | Reconstructs the view. With perception enabled, it can include numbered regions, local collision checks and a bounded entity sample. |
+| “What changed nearby?” | `recall_surroundings` | Retrieves the latest scene and changes without sampling again. Observations may be stale. |
+
+Vision tools require `pandagpt.use` and `pandagpt.vision`. The crosshair and full scene share the capture limit and the per-tick budgets for rays, cells and time. Both respect the configured range, player view distance and chunk visibility. A ray entering an unsent or unloaded chunk reports an unknown result. The crosshair checks blocks only and leaves the latest scene intact.
 
 ![Official textures in a synthetic validation scene, not a server screenshot](../../texture-preview.png)
 
-## 🎯 `look`: reconstructing the view
+## 🎯 Reconstructing the view with `look`
 
 ```mermaid
 flowchart LR
@@ -55,11 +65,11 @@ panda:
 
 Each capture merges adjacent, connected surfaces of the same kind into **regions** and numbers them (up to 48); interactive blocks such as furnaces and crafting tables keep separate IDs. The image is overlaid with `#ID` labels.
 
-When a player says "that furnace on the left", the agent:
+For “point out that furnace on the left”, the agent can verify the target in three steps.
 
-1. calls `look` to get IDs;
-2. calls `focus_object(#3)`. The server checks the ID, observation age, the player's world, facing and permission, and the target block's **current** state. **Coordinates invented by the model are never accepted**;
-3. outlines the object with up to 12 occlusion-checked points as particles only that player sees (requires `pandagpt.vision.debug`).
+1. Use `look` to obtain a `capture` UUID and the target region, such as `#3`.
+2. Call `focus_object(capture_id=<capture UUID>, id=3)`. The server checks the capture, age, world, camera, permissions, chunk and current block state. Region numbers are local to a capture. The tool rejects arbitrary coordinates.
+3. With `pandagpt.vision.debug`, the server can queue up to 12 private outline points. Visibility checks and particle and sampling limits determine which points actually appear.
 
 ## 🧱 Local space survey
 
@@ -79,19 +89,24 @@ UUID, type, position, bounding box, item counts and a mob's current target are c
 - Short-term comparison uses world + block coordinates, so turning your head never reports blocks as "gone".
 - Entities are compared by UUID with radial motion from one eye position, so walking forward isn't mistaken for a mob approaching.
 - Placing, breaking, interaction, redstone, fluids, fire, explosions or pistons at known coordinates invalidate related observations and memories immediately.
-- A running capture is cancelled only when an already-hit block or copied cell changes; nearby flowing water, furnaces or redstone won't keep failing it.
+- A block change interrupts sampling only for a previously hit block or copied cell. Movement, turning, world changes, loss of permission and timeouts may also stop a capture.
+- A full capture interrupted by a camera or position change gets one early retry per cooldown window. Default tolerances are 0.35 blocks and 3°. Hold the view steady when retrying.
 
 ## 📍 Place memory
 
+“Remember this spot” uses `remember_place` with `target=here` for the player's feet. For “remember this furnace”, the agent obtains a target from `inspect_target` or `look`, then passes a name, `target=looking_at`, `capture_id` and `region_id`. The server rechecks the camera, chunk and block state. Missing, stale or changed targets stop the save without substituting the player's position. A manual save reports success only after the file and cache have been updated.
+
 - Saved per player UUID in `memory/<UUID>.json`: world, coordinates, block state, source, recorded and last-verified times, plus goals and notes.
-- Up to 32 places per player; auto-recorded interactive blocks are evicted first, places you named are kept.
+- Each player can keep up to 32 places. Automatically observed blocks are evicted first. If only protected records remain, the oldest one is evicted.
 - Sleeping in a bed or using a respawn anchor saves "home" automatically; a home you named takes priority.
 - Loads and saves go through a separate bounded I/O queue with atomic replacement; the main thread never touches disk, and corrupt files are never overwritten.
 - Other players' inventories and chests are never read, and no full world map is stored.
 
 ## 🎯 Goals
 
-Goals are only set when you clearly state what you want, e.g. "I want an iron pickaxe". Item goals use real recipes and your inventory, show progress on one BossBar, and complete with a brief ✓ once you hold the item. Mining goals report torches, pickaxes and food and check them as you leave home.
+“I want an iron pickaxe” can start a goal. “How do I craft one?” calls for a recipe lookup. Goals accept common English and Chinese names and vanilla IDs, such as `iron pickaxe`, `铁镐` and `minecraft:iron_pickaxe`. A BossBar shows the quantity owned and briefly displays ✓ on completion. Mining preparation checks torches, pickaxes and food.
+
+The index covers supported shaped and shapeless crafting recipes registered on the server. Ingredient checks use storage slots only. Goal progress also counts equipped and offhand items. The tools distinguish unrecognised names, absent index entries and checks that ran out of time. When `craftable_now` returns `next_offset`, pass it as `offset` for the next page. Partial results or unfinished checks cannot rule out other matches. Sufficient materials do not guarantee recipe unlocks or plugin approval.
 
 ## ⚙️ Parameters
 
@@ -102,7 +117,7 @@ Goals are only set when you clearly state what you want, e.g. "I want an iron pi
 | `vision.max_distance` | 96 | Also limited by view distance and loaded chunks |
 | `vision.max_concurrent_captures` | 2 | Simultaneous captures |
 | `vision.timeout_ticks` | 200 | Cancel after this |
-| `vision.cooldown_seconds` | 10 | Per-player cooldown |
+| `vision.cooldown_seconds` | 10 | Per-player cooldown for full `look` captures. Crosshair queries leave it unchanged. |
 | `perception.observe_seconds` | 30 | Background observation interval |
 | `perception.scene_ttl_seconds` | 60 | Observation lifetime |
 

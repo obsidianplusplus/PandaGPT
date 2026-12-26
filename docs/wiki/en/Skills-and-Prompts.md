@@ -8,7 +8,7 @@
 
 # 📜 Skills & Prompts
 
-The agent's behaviour is not hard-coded. Two kinds of text files define it: **skills** tell the model how to handle a kind of task and which tools to use; **prompts** frame every turn. Server owners can edit both, and `/pandaadmin reload` applies changes immediately.
+**Skills** guide the model through specific tasks and tools. **Prompts** set general rules for a turn. Server owners can edit both and apply changes with `/pandaadmin reload`. The plugin enforces permissions, argument checks and budgets.
 
 ## 📜 Skills
 
@@ -16,12 +16,18 @@ The agent's behaviour is not hard-coded. Two kinds of text files define it: **sk
 
 ```mermaid
 flowchart LR
-    A["System prompt<br/>lists only 43 skill names + one-line descriptions"] --> B{"Model decides<br/>which skill it needs"}
-    B -->|"load_skill('building')"| C["Reads the full skill<br/>method + unlocks its tools"]
-    C --> D["Calls preview_structure etc."]
+    A["Skills, integrations, turn type and permissions"] --> B["Catalog and initial declarations"]
+    B --> C{"Relevant tool available?"}
+    C -->|Yes| D["Use the tool when needed"]
+    C -->|Need instructions| E["load_skill expands a skill"]
+    C -->|Need search| F["find_tools searches by task"]
+    E --> D
+    F --> D
 ```
 
-Only the catalog sits in the system prompt; the model loads a skill's full text with `load_skill` when needed, saving context and cost. Skills with `always: true` (such as the core `panda` skill) are inlined in the system prompt.
+In 3.3.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
+
+The first step declares up to 12 ordinary tools plus two discovery tools. The model can call declared tools directly. For detailed guidance, `load_skill(name)` returns the instructions and adds that skill’s eligible tools on the next step. `find_tools(query)` takes a task, skill or function name of 1–200 characters and returns up to 6 matches. If none match, it lists eligible names for another search. Both operations count toward the tool budget.
 
 ### File format
 
@@ -32,8 +38,8 @@ Skills live in `plugins/PandaGPT/skills/*.md` as Markdown with a header:
 name: events
 description: This week's server events: times, places and rewards.
 tools: search_server_knowledge, guide_to
+keywords: [金兔集市, Paper Moon]
 always: false
-requires: essentials
 ---
 When the player asks about events:
 1. Search "events" with search_server_knowledge.
@@ -43,13 +49,14 @@ When the player asks about events:
 
 | Field | Required | Meaning |
 |---|:---:|---|
-| `name` | ✅ | Skill name, same as the file name |
-| `description` | ✅ | One sentence on when to use it; the model decides whether to load it from this |
-| `tools` | | Tools unlocked by this skill, comma-separated; may be empty (knowledge-only skill) |
+| `name` | ✅ | Use the file stem. 1–32 lowercase English letters, digits or hyphens, without a leading hyphen |
+| `description` | ✅ | When to use the skill, up to 300 characters |
+| `tools` | | Comma-separated registered tool names. Optional for knowledge-only skills |
+| `keywords` | | Local nicknames and multilingual phrases. Use a single line with commas or Chinese commas and optional brackets. Up to 32 distinct entries of at most 64 characters each |
 | `always` | | `true` keeps the full text in the system prompt |
 | `requires` | | Integration IDs or plugin names, comma-separated; the skill loads only when all are present |
 
-Limits: up to 64 skills, 16 KiB per file.
+The limit is 64 loaded skills and 16 KiB per file. Headers are parsed line by line. Keep lists on one line. In this example, “金兔集市” and “Paper Moon” raise the rank of the listed tools. Keywords are local ranking hints. They cannot force calls, change permissions or trigger Panda in regular chat. Use `panda.trigger_aliases` for alternative names.
 
 ### Customising
 
@@ -58,7 +65,9 @@ Limits: up to 64 skills, 16 KiB per file.
 | Change a built-in skill | Edit the file with the same name in `skills/`; it overrides the built-in one |
 | Add a skill | Create `skills/<name>.md`; it may be instructions only, e.g. this week's events or a building style guide |
 | Enable only with a plugin | Add `requires: <integration id or plugin name>` |
-| Disable skills | `panda.agent.disabled_skills: [commands, vision]`; their tools disappear too |
+| Disable skills | `panda.agent.disabled_skills: [commands, vision]`. Other enabled skills can still list the same tools |
+
+On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.3.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
 
 ### Built-in skills (43)
 
@@ -67,13 +76,13 @@ Limits: up to 64 skills, 16 KiB per file.
 
 | Skill | Purpose | Tools |
 |---|---|---|
-| `panda` | Core behaviour: intent, tool choice, conversation and pending commands (always on) | get_player_status and 7 more |
+| `panda` | Core behavior, tasks, conversation and pending commands (always on) | get_player_status and 8 more |
 | `places` | Remember, forget and list places; direction and distance | remember_place and 3 more |
 | `navigation` | Action-bar arrow and private particle guidance; web-map links | guide_to, stop_guidance, map_link |
 | `goals` | Track wanted items or mining preparation | set_goal, clear_goal, goal_status |
 | `crafting` | Real recipes, what's craftable and what's missing | find_recipes, craftable_now |
 | `survival` | Nearby danger and environment | nearby_entities, world_conditions |
-| `vision` | Reconstruct the view, verify and highlight blocks, recall surroundings | look, focus_object, recall_surroundings |
+| `vision` | Crosshair checks, scene reconstruction, target verification and recall | inspect_target, look, focus_object, recall_surroundings |
 | `building` | Ghost-block building preview and material check | preview_structure, clear_preview |
 | `reminders` | Real-time and game-event reminders | set_reminder and 2 more |
 | `journal` | Death recall, statistics, advancement progress | last_death and 2 more |
@@ -117,7 +126,7 @@ Limits: up to 64 skills, 16 KiB per file.
 | `prompts/proactive.md` | System prompt for [proactive turns](Proactive-Assistant.md) |
 | `prompts/runtime.md` | Planning, activity and follow-up rules appended to conversation and proactive turns |
 
-When the runtime and core `panda` skill are enabled, the service appends `prompts/runtime.md` after `system` or `proactive`; existing custom files are preserved. Its three tools also support older custom core headers and disappear when the runtime or core skill is disabled. Prompts explain behavior, while code enforces permissions and budgets; editing a prompt cannot bypass authorization. See [Agent Runtime](Agent-Runtime.md).
+When both the runtime and the core `panda` skill are enabled, the service appends `prompts/runtime.md` after `system` or `proactive`. The four runtime tools support legacy custom core headers. Disabling the runtime or core skill hides those tools. See [Agent Runtime](Agent-Runtime.md).
 
 Template variables:
 
@@ -125,7 +134,8 @@ Template variables:
 |---|---|
 | `{{personality}}` | The persona from `panda.personality` |
 | `{{language}}` | The player's client language |
-| `{{skills}}` | Skill catalog plus always-on skills |
+| `{{trigger}}` | Configured primary name for confirmation examples |
+| `{{skills}}` | Eligible catalog and always-on instructions for this player and turn |
 | `{{snapshot}}` | Compact player snapshot |
 | `{{memory}}` | Places, goals and notes |
 | `{{knowledge}}` | Overview of server docs (full text is searched) |

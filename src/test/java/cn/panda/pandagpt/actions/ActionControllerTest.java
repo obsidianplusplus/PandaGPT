@@ -142,4 +142,80 @@ class ActionControllerTest {
         assertThrows(IllegalArgumentException.class, () -> controller.validate(p, "op somebody"));
         assertEquals("help", controller.validate(p, "/HELP"));
     }
+
+    @Test
+    void clarificationAndInvalidReplacementDoNotLoseThePendingAction() {
+        var p = player();
+        var buttons = new FakeButtons();
+        var actions = new ActionController(enabled(), mock(PandaLogger.class), Clock.systemUTC(), buttons);
+        actions.propose(p, List.of(new ProposedCommand("help", "")));
+        String code = actions.pendingCode(p.getUniqueId());
+        assertNotNull(code);
+        actions.propose(p, List.of());
+        actions.propose(p, List.of(new ProposedCommand("op me", "")));
+        assertEquals(code, actions.pendingCode(p.getUniqueId()));
+        buttons.confirm(p);
+        verify(p).performCommand("help");
+        assertNull(actions.pendingCode(p.getUniqueId()));
+        assertEquals(
+                ActionController.Dispatch.INVALID, actions.confirmPending(p).status());
+    }
+
+    @Test
+    void reportDescribesAcceptedRejectedAndSkippedCommandsInOrder() {
+        var p = player();
+        var actions = new ActionController(enabled(), mock(PandaLogger.class), Clock.systemUTC(), new FakeButtons());
+        when(p.performCommand("help 2")).thenReturn(false);
+        actions.propose(
+                p,
+                List.of(
+                        new ProposedCommand("help 1", ""),
+                        new ProposedCommand("help 2", ""),
+                        new ProposedCommand("help 3", "")));
+        var report = actions.confirmPending(p);
+        assertEquals(ActionController.Dispatch.PARTIAL, report.status());
+        assertEquals(1, report.accepted());
+        assertEquals(
+                List.of(
+                        ActionController.Dispatch.ACCEPTED,
+                        ActionController.Dispatch.REJECTED,
+                        ActionController.Dispatch.SKIPPED),
+                report.results());
+        verify(p, never()).performCommand("help 3");
+        actions.propose(p, List.of(new ProposedCommand("help 2", "")));
+        assertEquals(
+                ActionController.Dispatch.REJECTED, actions.confirmPending(p).status());
+        actions.propose(p, List.of(new ProposedCommand("help", "")));
+        when(p.performCommand("help")).thenThrow(new IllegalStateException("simulated"));
+        assertEquals(ActionController.Dispatch.FAILED, actions.confirmPending(p).status());
+        actions.propose(p, List.of(new ProposedCommand("help", "")));
+        when(p.hasPermission("pandagpt.actions")).thenReturn(false);
+        assertEquals(
+                ActionController.Dispatch.PERMISSION_DENIED,
+                actions.confirmPending(p).status());
+    }
+
+    @Test
+    void translatedConfirmationHintsMatchEveryBundledLanguage() {
+        for (String yes : List.of("执行吧", "執行吧", "yes", "sí", "ja", "oui", "sim", "はい", "확인", "да", "نعم", "हाँ")) {
+            assertTrue(ActionController.matchesDecision(yes, "confirm"), yes);
+            assertFalse(ActionController.matchesDecision(yes, "cancel"), yes);
+        }
+        for (String no : List.of("算了", "cancel", "no", "nein", "non", "não", "いいえ", "취소", "нет", "لا", "नहीं")) {
+            assertTrue(ActionController.matchesDecision(no, "cancel"), no);
+            assertFalse(ActionController.matchesDecision(no, "confirm"), no);
+        }
+    }
+
+    @Test
+    void modelDecisionAloneCannotAuthorizeAnAmbiguousOrNegativeReply() {
+        for (String input : List.of("执行吧", "好的，执行吧！", "确认执行", "那就执行吧", "YES", "go ahead"))
+            assertTrue(ActionController.matchesDecision(input, "confirm"), input);
+        for (String input :
+                List.of("执行吗？", "执行吧？", "这个收费吗", "不要执行", "如果免费就执行吧", "执行吧，等等", "yes, but only if free", "谢谢"))
+            assertFalse(ActionController.matchesDecision(input, "confirm"), input);
+        assertTrue(ActionController.matchesDecision("算了", "cancel"));
+        assertFalse(ActionController.matchesDecision("算了", "confirm"));
+        assertFalse(ActionController.matchesDecision("好", "unknown"));
+    }
 }

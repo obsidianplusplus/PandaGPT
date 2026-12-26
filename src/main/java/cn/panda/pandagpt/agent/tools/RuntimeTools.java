@@ -13,7 +13,7 @@ import java.util.Set;
 
 /** Planning is working state, never authority to execute commands or alter persistent memories. */
 public final class RuntimeTools {
-    public static final Set<String> NAMES = Set.of("runtime_status", "update_plan", "schedule_follow_up");
+    public static final Set<String> NAMES = Set.of("runtime_status", "update_plan", "schedule_follow_up", "stop_plan");
 
     public static List<AgentTool> create(ChatGPTIntegration plugin) {
         return List.of(
@@ -30,17 +30,13 @@ public final class RuntimeTools {
                         "update_plan",
                         "Maintain a short task plan for an actual multi-step player request. Do not create tasks for simple questions or invent requests. "
                                 + "Activity is your provisional interpretation, not a fact. During proactive turns only revise the existing objective. "
-                                + "Progress needs current evidence; a completed step does not execute any game action. Updating cancels an older scheduled check.",
+                                + "The server binds the current request. Do not echo it. Progress needs current evidence. A completed step does not execute any game action.",
                         object(
                                 string("objective", "Short player objective (up to 160 characters)", true),
                                 string(
                                         "activity",
                                         "Your current activity interpretation, e.g. preparing, exploring, recovering, unknown (up to 80 characters)",
                                         true),
-                                string(
-                                        "request_evidence",
-                                        "Conversation turns: the complete current player message verbatim; proactive turns: omit",
-                                        false),
                                 array(
                                         "steps",
                                         "1–8 concrete steps, at most one in_progress",
@@ -60,18 +56,12 @@ public final class RuntimeTools {
                         (c, a) -> {
                             try {
                                 boolean conversation = c.turn().kind() == AgentTurn.Kind.CONVERSATION;
-                                if (conversation
-                                        && (!a.has("request_evidence")
-                                                || !a.get("request_evidence").isJsonPrimitive()
-                                                || !a.getAsJsonPrimitive("request_evidence")
-                                                        .isString()
-                                                || !c.turn()
-                                                        .playerEvidence()
-                                                        .equals(a.get("request_evidence")
-                                                                .getAsString()))) {
+                                if (conversation && !MemoryTools.boundEvidence(c, a, "request_evidence")) {
                                     return ToolResult.error(
-                                            "request_evidence must match the complete current player message verbatim.");
+                                            "Omit request_evidence. The server uses the current player's message.");
                                 }
+                                if (!conversation && a.has("request_evidence"))
+                                    return ToolResult.error("Proactive turns cannot supply player authorization.");
                                 List<AgentRuntime.Step> steps = new ArrayList<>();
                                 if (!a.has("steps")
                                         || !a.get("steps").isJsonArray()
@@ -92,7 +82,7 @@ public final class RuntimeTools {
                                         steps,
                                         c.turn().playerEvidence(),
                                         conversation);
-                                return ToolResult.ok(runtime.context());
+                                return ToolResult.committed(runtime.context(), "");
                             } catch (IllegalArgumentException
                                     | IllegalStateException
                                     | UnsupportedOperationException e) {
@@ -104,7 +94,7 @@ public final class RuntimeTools {
                         "schedule_follow_up",
                         "Choose one bounded future read-only recheck for an unfinished player plan. "
                                 + "Use state_change to wait for changed observed facts, or timer for a time-based recheck. "
-                                + "Each plan has a finite allowance, and silence/quiet/offline/new questions can cancel it. "
+                                + "Each plan has a finite allowance. Quiet mode, going offline or cancelling the plan can stop it. "
                                 + "This schedules a model evaluation, not a message, command execution or long-term reminder.",
                         object(
                                 integer(
@@ -129,6 +119,44 @@ public final class RuntimeTools {
                                 return ToolResult.error(
                                         "Invalid follow-up arguments or no follow-up allowance remains.");
                             }
+                        }),
+                AgentTool.of(
+                        "stop_plan",
+                        "On a clear request to stop following up, cancel the pending check. Use all only to end the entire temporary plan. "
+                                + "Does not affect scheduled reminders, tracked goals, notes or memory. Never stop for a thank-you or clarification.",
+                        object(choice(
+                                "mode",
+                                "check_only (default) preserves plan progress. all ends the plan.",
+                                false,
+                                "check_only",
+                                "all")),
+                        p -> {
+                            var runtime = plugin.service().runtime(p.getUniqueId());
+                            return runtime != null && !runtime.objective().isEmpty();
+                        },
+                        null,
+                        (c, a) -> {
+                            if (!AssistantTools.playerRequest(c))
+                                return ToolResult.error("Only a current player request can stop a plan.");
+                            String mode = a.has("mode") ? text(a, "mode") : "check_only";
+                            if (!mode.equals("all") && !mode.equals("check_only"))
+                                return ToolResult.error("Use check_only or all.");
+                            var id = c.player().getUniqueId();
+                            var service = plugin.service();
+                            var runtime = service.runtime(id);
+                            if (runtime == null || runtime.objective().isEmpty())
+                                return ToolResult.error("No plan is active.");
+                            if (mode.equals("check_only") && !runtime.waiting())
+                                return ToolResult.ok("No scheduled plan check. Plan retained.");
+                            service.cancelProactive(id);
+                            if (mode.equals("all")) {
+                                runtime.clear();
+                                return ToolResult.committed(
+                                        "Temporary plan stopped and scheduled check cancelled. Independent reminders retained.",
+                                        "");
+                            }
+                            return ToolResult.committed(
+                                    "Scheduled plan check cancelled. Plan and independent reminders retained.", "");
                         }));
     }
 

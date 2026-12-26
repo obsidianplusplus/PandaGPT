@@ -8,7 +8,7 @@
 
 # 🤖 Model Providers
 
-PandaGPT ships with **15 model providers**, covering the major international and Chinese platforms, plus any OpenAI-compatible endpoint. Switching providers is a one-line change and a reload.
+PandaGPT includes **14 provider presets and one custom endpoint option**. Configure the key, endpoint and model for your choice, set `panda.model_selection.provider` and reload.
 
 ## Overview
 
@@ -59,6 +59,12 @@ panda:
 | `model` | Model name: letters, digits and `._:/-` only |
 | `vision` | Whether vision captures are sent as images. When off, the agent receives text-only observations (object IDs, blocks, distances, entities). Vision still works, just without pixels |
 
+## Tool compatibility
+
+In 3.3.0 the agent can expand tool declarations during one turn. Choose a model with multi-step function calling. Gateways should preserve names, arguments, call IDs, results and the protocol fields below. A working text chat alone does not establish tool support. Try `panda check my inventory, what am I missing for an iron pickaxe?` followed by `panda how about an axe?` to test tool use and follow-up context.
+
+The model’s `vision` setting controls image transmission. Sampling also requires `panda.vision.enabled` and `pandagpt.vision` permission. Crosshair checks with `inspect_target` return text from a single ray.
+
 ## Provider notes
 
 <details>
@@ -71,14 +77,14 @@ Uses Chat Completions with `max_completion_tokens`. Parallel tool calls and imag
 <details>
 <summary><b>Google Gemini</b></summary>
 
-`%s` in the URL is replaced with the model name. The key is sent in the `x-goog-api-key` header. Gemini 3 requires thought signatures (`thoughtSignature`) to be echoed back on multi-turn function calls, and the plugin stores and returns them automatically.
+The plugin substitutes the model name for `%s` in the URL and sends the key via `x-goog-api-key`. It replays returned `thoughtSignature` values within the tool-calling turn.
 
 </details>
 
 <details>
 <summary><b>Anthropic Claude</b></summary>
 
-Uses the native Messages API (`x-api-key` + `anthropic-version` headers), not a compatibility layer. Consecutive tool results are merged into one user message to satisfy Claude's strict role alternation, and thinking blocks are never shown to players.
+Uses the native Messages API with `x-api-key` and `anthropic-version` headers. Consecutive results share one user message. Tool errors carry `is_error: true`. Thinking blocks stay out of player replies.
 
 </details>
 
@@ -96,7 +102,7 @@ All use the OpenAI-compatible API; the plugin automatically sends `max_tokens` i
 
 - **Doubao**: `model` may be a model name or a Volcengine Ark endpoint ID (`ep-...`).
 - **Qwen**: for images, switch to a vision model (e.g. `qwen-vl-plus`) and set `vision: true`.
-- **DeepSeek**: `deepseek-chat` supports tool calling; check the official docs for reasoning models.
+- **DeepSeek** with `provider: deepseek` echoes any returned `reasoning_content` in subsequent requests that include tools. With history enabled and sufficient budget, this field on the final reply can also stay in session memory alongside its round. It is excluded from player replies, conversation logs and game memory. `custom` and other compatible presets omit this replay.
 
 </details>
 
@@ -110,7 +116,7 @@ OpenRouter gives one key access to hundreds of models; write model names as `ven
 <details>
 <summary><b>Custom compatible endpoint <code>custom</code></b></summary>
 
-For any service implementing OpenAI Chat Completions with `tools`, such as a self-hosted vLLM, LiteLLM, One API or New API gateway. Both `api_url` and `model` are required, and the URL must be HTTPS.
+Use an OpenAI Chat Completions endpoint supporting `tools`, `tool_choice` (`auto` and `none`) and multi-turn tool results. Set both the HTTPS `api_url` and `model`.
 
 </details>
 
@@ -123,11 +129,11 @@ For any service implementing OpenAI Chat Completions with `tools`, such as a sel
 | Mainland China networks | Chinese providers connect directly; international ones can use `panda.proxy` (HTTP CONNECT) |
 | Speed | Groq, or any provider's flash / mini / turbo tier |
 
-> 💡 One turn may call the model several times (up to 8 steps by default). Control cost with `panda.agent.max_steps` and `max_tool_calls`; see [Configuration](Configuration.md#agent).
+> A turn defaults to 8 model steps, reserving the last one for an answer. The minimum of 2 allows one tool step and a final answer. Allow at least 3 for discovery, a subsequent call and an answer. See [Configuration](Configuration.md#agent).
 
 ## Networking and retries
 
-- Each request has an overall timeout (`panda.requests.timeout_seconds`) covering retries and reading the body.
+- `panda.requests.timeout_seconds` limits one model request including retries and reading the response. `panda.agent.turn_timeout_seconds` limits the whole turn including tool waits.
 - Only HTTP 429/502/503/504 and connection failures are retried, honouring `Retry-After`. A retry only re-fetches the model reply and **never re-runs tools**.
 - Response bodies are capped (1 MiB by default); errors never include raw responses, URLs or keys.
 - Proxy: `panda.proxy` supports HTTP CONNECT proxies. With a username and password, add `-Djdk.http.auth.tunneling.disabledSchemes=` to the JVM flags; the plugin warns in the console if it is missing.
