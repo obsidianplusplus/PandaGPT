@@ -115,7 +115,9 @@ class AgentExperienceTest {
                 .register(ReminderTools.create(plugin))
                 .register(JournalTools.create(plugin))
                 .register(MemoryTools.create(plugin))
-                .register(InspectTools.create(plugin));
+                .register(InspectTools.create(plugin))
+                .register(ExpeditionTools.create(plugin))
+                .register(PlanningTools.create(plugin));
         service = new AssistantService(
                 plugin,
                 settings,
@@ -584,5 +586,147 @@ class AgentExperienceTest {
         assertEquals(2, requests.size());
         assertTrue(requests.getLast().messages().getLast().content().contains("sunset"));
         assertEquals(0, features.reminders().active());
+    }
+
+    void addChoice(AiProvider alternative) {
+        var config = TestSupport.config();
+        config.set("panda.model_selection.deepseek.api_key", "alternate-secret");
+        config.set("panda.model_selection.profiles.fast.provider", "deepseek");
+        config.set("panda.model_selection.profiles.fast.model", "test-model");
+        config.set("panda.model_selection.profiles.fast.vision", false);
+        config.set("panda.model_selection.player_choices", List.of("fast"));
+        var catalog = cn.panda.pandagpt.config.ModelCatalog.load(config, settings);
+        service.installModels(catalog, profile -> alternative);
+    }
+
+    @Test
+    void localMenusDoNotSpendACallOrGrantModelAccess() throws Exception {
+        start(r -> new AiResponse("primary"), false);
+        addChoice(r -> new AiResponse("unexpected alternate"));
+        ask("玩法");
+        assertTrue(said().contains("地板"), said());
+        assertFalse(said().contains("准星"));
+        ask("模型");
+        ask("切换模型 fast");
+        ask("切换模型 deepseek");
+        assertFalse(said().contains("test-model"));
+        assertFalse(said().contains("alternate-secret"));
+        assertTrue(requests.isEmpty());
+        ask("你好");
+        assertEquals(1, requests.size());
+        assertTrue(said().contains("primary"));
+    }
+
+    @Test
+    void changingProviderKeepsStylesButIsolatesConversationPlanAndActions() throws Exception {
+        start(r -> new AiResponse("private first answer"), true);
+        when(p.hasPermission("pandagpt.models")).thenReturn(true);
+        var seen = new CopyOnWriteArrayList<AiRequest>();
+        addChoice(r -> {
+            seen.add(r);
+            return new AiResponse("alternate reply");
+        });
+        ask("风格 教练");
+        ask("private first message");
+        assertTrue(requests.getFirst().systemPrompt().contains("Coach a learner"));
+        service.actions().propose(p, List.of(new ProposedCommand("help", "查看帮助")));
+        service.runtime(id)
+                .update(
+                        "采矿",
+                        "准备",
+                        List.of(new AgentRuntime.Step("查材料", AgentRuntime.Status.in_progress)),
+                        "帮我跟进采矿准备",
+                        true);
+        ask("模型");
+        assertTrue(said().contains("test-model"));
+        assertFalse(said().contains("alternate-secret"));
+        ask("切换模型 fast");
+        assertFalse(service.actions().hasPending(id));
+        assertEquals("", service.runtime(id).objective());
+        assertTrue(service.diagnose(p).contains("model_choice=fast"));
+        when(clock.millis()).thenReturn(12000L);
+        ask("second model message");
+        assertEquals(1, seen.size());
+        assertEquals(1, seen.getFirst().messages().size());
+        assertEquals(
+                "second model message", seen.getFirst().messages().getFirst().content());
+        assertTrue(seen.getFirst().systemPrompt().contains("Coach a learner"));
+        assertFalse(seen.getFirst().systemPrompt().contains("private first"));
+        assertFalse(seen.getFirst().systemPrompt().contains("alternate-secret"));
+        ask("model default");
+        when(clock.millis()).thenReturn(15000L);
+        ask("switch back");
+        assertEquals(2, requests.size());
+        assertEquals(1, requests.getLast().messages().size());
+    }
+
+    @Test
+    void foreignModelChoiceIsNeverInheritedByAnotherPlayer() throws Exception {
+        start(r -> new AiResponse("server model"), false);
+        var seen = new CopyOnWriteArrayList<AiRequest>();
+        addChoice(r -> {
+            seen.add(r);
+            return new AiResponse("fast");
+        });
+        when(p.hasPermission("pandagpt.models")).thenReturn(true);
+        ask("model fast");
+        var other = mock(Player.class);
+        var otherId = UUID.randomUUID();
+        when(other.getUniqueId()).thenReturn(otherId);
+        when(other.isOnline()).thenReturn(true);
+        when(other.hasPermission("pandagpt.use")).thenReturn(true);
+        when(other.getWorld()).thenReturn(world);
+        when(other.getLocation()).thenReturn(new Location(world, 0, 70, 0));
+        when(other.getInventory()).thenReturn(mock(PlayerInventory.class));
+        when(server.getPlayer(otherId)).thenReturn(other);
+        memory.view(otherId);
+        assertTrue(memory.drain(5000));
+        service.ask(other, "你好");
+        while (service.busy(otherId))
+            Objects.requireNonNull(jobs.poll(5, TimeUnit.SECONDS)).run();
+        assertEquals(1, requests.size());
+        assertTrue(seen.isEmpty());
+        ask("original");
+        assertEquals(1, seen.size());
+        when(p.hasPermission("pandagpt.models")).thenReturn(false);
+        when(clock.millis()).thenReturn(13000L);
+        ask("permission lost");
+        assertEquals(1, seen.size());
+        assertEquals(1, requests.size());
+        ask("new primary request");
+        assertEquals(2, requests.size());
+        assertEquals(1, requests.getLast().messages().size());
+    }
+
+    @Test
+    void noModelSwitchInFlightAndNoSilentFallbackOnFailure() throws Exception {
+        start(r -> new AiResponse("first"), false);
+        when(p.hasPermission("pandagpt.models")).thenReturn(true);
+        addChoice(r -> {
+            throw new IOException("alternate-secret");
+        });
+        service.ask(p, "hello");
+        service.ask(p, "model fast");
+        assertFalse(service.diagnose(p).contains("model_choice=fast"));
+        drain();
+        ask("model fast");
+        when(clock.millis()).thenReturn(14000L);
+        ask("hey");
+        assertTrue(service.diagnose(p).contains("model_choice=fast"));
+        assertFalse(said().contains("alternate-secret"));
+        assertEquals(1, requests.size());
+    }
+
+    @Test
+    void grantedModelMayNotBeSelectedBySupplyingOtherProviderOrUrl() throws Exception {
+        start(r -> new AiResponse("primary"), false);
+        when(p.hasPermission("pandagpt.models")).thenReturn(true);
+        addChoice(r -> new AiResponse("alternate"));
+        ask("model deepseek");
+        ask("model https://example.com");
+        ask("model ../../secrets");
+        assertTrue(requests.isEmpty());
+        assertFalse(service.diagnose(p).contains("model_choice=fast"));
+        assertFalse(said().contains("alternate-secret"));
     }
 }

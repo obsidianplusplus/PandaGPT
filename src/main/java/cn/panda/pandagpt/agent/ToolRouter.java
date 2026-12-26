@@ -40,6 +40,8 @@ public final class ToolRouter {
     private final Map<String, Set<String>> terms = new HashMap<>();
     private final Map<String, List<String>> groups = new HashMap<>();
     private final List<Hint> localHints = new ArrayList<>();
+    private final Map<String, List<String>> guides = new LinkedHashMap<>();
+    private static final Pattern FUNCTION = Pattern.compile("[a-z][a-z0-9_]*");
 
     public ToolRouter(SkillLibrary skills, Map<String, AgentTool> available, List<Message> messages, String context) {
         this.skills = skills;
@@ -47,6 +49,21 @@ public final class ToolRouter {
         for (Skill skill : skills.all()) {
             List<String> names =
                     skill.tools().stream().filter(allowed::containsKey).toList();
+            if (skill.tools().isEmpty() && !skill.keywords().isEmpty()) {
+                // A guide may mention several existing tools. Only reference functions this player already has.
+                var related = FUNCTION.matcher(skills.instructions(skill, allowed.keySet()))
+                        .results()
+                        .map(java.util.regex.MatchResult::group)
+                        .filter(allowed::containsKey)
+                        .distinct()
+                        .limit(SEARCH_LIMIT)
+                        .toList();
+                var cues = skill.keywords().stream().map(ToolRouter::normalize).toList();
+                guides.put(skill.name(), cues);
+                groups.put(skill.name(), related);
+                localHints.add(new Hint(related, cues));
+                continue;
+            }
             if (names.isEmpty()) continue;
             groups.put(skill.name(), names);
             if (!skill.keywords().isEmpty()) {
@@ -134,12 +151,24 @@ public final class ToolRouter {
             Map<String, Integer> ranking = new HashMap<>();
             score(ranking, query, 1);
             List<String> matches = ranked(ranking).stream().limit(SEARCH_LIMIT).toList();
+            String normalized = normalize(query);
+            List<String> suggestions = guides.entrySet().stream()
+                    .filter(e -> e.getKey().equals(normalized)
+                            || e.getValue().stream().anyMatch(normalized::contains))
+                    .map(Map.Entry::getKey)
+                    .limit(2)
+                    .toList();
+            if (matches.isEmpty() && !suggestions.isEmpty())
+                return ToolResult.ok("Read the guide with load_skill: " + String.join(", ", suggestions));
             if (matches.isEmpty()) {
                 return ToolResult.ok("No close matches. Try an exact tool name from this authorized list: "
                         + String.join(", ", allowed.keySet()));
             }
             selected.addAll(matches);
-            return ToolResult.ok("Available next step: " + String.join(", ", matches));
+            return ToolResult.ok("Available next step: " + String.join(", ", matches)
+                    + (suggestions.isEmpty()
+                            ? ""
+                            : "\nRelated guides via load_skill: " + String.join(", ", suggestions)));
         }
         if (allowed.containsKey(name)) selected.add(name);
         return null;
@@ -224,6 +253,23 @@ public final class ToolRouter {
     }
 
     private static final List<Hint> HINTS = List.of(
+            new Hint(
+                    "expedition_check get_player_status gear_durability food_supply",
+                    "远征 出发 下界 地狱 末地 末路之地 末影龙 海底 潜水 深海 挖矿 下矿 我这身 expedition nether ocean mining adventure 準備 遠征"),
+            new Hint("gear_durability inspect_item", "耐久 快坏 快碎 修理 修复 修补 还能用 durability repairs repair damage"),
+            new Hint("food_supply get_player_status", "吃的 食物 口粮 粮食 伙食 吃啥 干粮 補給 食糧 food supplies edible hunger"),
+            new Hint("portal_coordinates route_vector", "地狱门 下界门 传送门 傳送門 主世界 换算 折算 坐标转换 地獄門 portal portals overworld"),
+            new Hint("route_vector locate_place", "距离 朝向 方位 高差 多远 幾格 几格 方向 distance bearing vector"),
+            new Hint(
+                    "building_materials preview_structure",
+                    "围墙 空心 地板 墙面 地基 长方体 屋顶 需要几块 用多少 多少方块 多少块 围栏 造价 建材 材料清单 墻 地磚 floor walls hollow dimensions volume"),
+            new Hint(
+                    "batch_budget gathering_budget",
+                    "批量 组材料 批次 交易几次 几批 几趟 几轮 多少次 收集 采集 刷多久 攒够 还要多久 batch rounds gathering harvest cost"),
+            new Hint(
+                    "storage_capacity",
+                    "几组 多少组 几箱 多少箱 箱子够 堆叠 存得下 装得下 存储 仓库 潜影盒 格子 几格背包 stack stacks storage slots chest chests shulker"),
+            new Hint("smelting_budget", "烧制 烧完 要烧 烤熟 炼铁 冶炼 煤炭 燃料 熔炉 燒 燃燒 smelting smelt coal fuel furnace"),
             new Hint(
                     "guide_to list_places locate_place stop_guidance",
                     "回家 带我 带路 怎麼走 怎么走 迷路 导航 導航 去哪 找路 领路 路线 home guide lost route directions casa maison zuhause домой 家に 道案内 집으로 منزل घर"),

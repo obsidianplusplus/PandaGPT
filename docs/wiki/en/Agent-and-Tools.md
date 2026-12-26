@@ -49,7 +49,7 @@ sequenceDiagram
 
 ### How tools are selected
 
-In 3.3.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
+In 3.4.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
 
 “Take me home and check my balance” can surface navigation and economy together. Reading a skill or searching by task adds more declarations on the next step. Ranking only controls visibility. The server checks permissions and arguments at execution. Search cannot unlock restricted tools.
 
@@ -81,7 +81,7 @@ See [Agent Runtime](Agent-Runtime.md) for phases, full configuration, cost, exam
 
 ## 🛠️ Tool catalog
 
-Below are 81 registrable tools and two discovery tools. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
+Version 3.4.0 includes 53 built-in skills. The tables list 91 registrable tools and two discovery functions. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
 
 ### Discovery, tasks and sessions
 
@@ -116,6 +116,27 @@ Below are 81 registrable tools and two discovery tools. Ordinary tools need an e
 | `set_goal` · `clear_goal` · `goal_status` | Track "I want item X" or "going mining" with a BossBar |
 | `find_recipes` | Real recipes registered on this server, and whether the inventory satisfies them |
 | `craftable_now` | Returns candidates from a bounded recipe check. Check the reported coverage |
+
+### Expeditions, coordinates and supply estimates
+
+These ten read-only tools leave tracking, commands and the game world unchanged.
+
+| Tool | Inputs and results |
+|---|---|
+| `expedition_check` | Choose `mining`, `nether`, `end` or `ocean` as the `destination`. Compare equipped gear and carried items with a suggested checklist and report shortfalls |
+| `gear_durability` | Check both hands and four armor slots together. Identify unbreakable items and mark items with 20% or less durability remaining as `LOW` |
+| `food_supply` | Count food in storage, hotbar and off-hand. Report current hunger and nominal food points. List common risky foods separately and count the main hand just once |
+| `portal_coordinates` | Use the current block by omitting all fields, or supply the starting dimension `source` together with `x` and `z`. Estimate the opposite point using vanilla Overworld-to-Nether scaling of 8 to 1, rounding down even for negative values |
+| `route_vector` | Give `to` and optional `from` in the same dimension, both as `[X,Z]` or both as `[X,Y,Z]`. Defaults to the current block. Returns horizontal distance and direction, plus elevation change and straight-line 3D distance when Y is present |
+| `building_materials` | Estimate walls, a single floor, a hollow shell or a solid box from the outer dimensions. Subtract distinct `openings` and supply `block` for a stock check |
+| `batch_budget` | Use a known ratio to calculate whole batches and one input cost for `target` **additional units** of output. Supply `input` to compare against stock |
+| `gathering_budget` | Subtract carried `item` from the **desired total** `target`. Use `per_round` for trips remaining and optional `minutes_per_round` for estimated time |
+| `storage_capacity` | Use the item's default stack limit and `slots_per_container` to estimate occupied slots and empty containers needed. Omit `quantity` to use carried stock |
+| `smelting_budget` | Use the server's fuel burn duration to estimate fuel needed and the shortfall for one ordinary furnace running continuously from cold. Supply exactly one of a furnace `recipe_id` or a known `ticks_per_input` |
+
+Stock checks for the last five tools count base materials in main storage and the hotbar only. Check custom stacking, ingredient compatibility and trade terms separately. Setting `panda.environment_awareness.max_recipes` to 0 disables furnace recipe lookup by ID. Players can still supply a known cooking time.
+
+See [Creative Features](Creative-Features.md) for worked examples and six guided scenarios. The `rescue`, `outpost`, `logistics`, `projects`, `coaching` and `barter` skills suggest steps and checks using the player's existing tool permissions.
 
 ### Environment, vision and survival
 

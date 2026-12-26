@@ -10,7 +10,7 @@
 
 The configuration lives in `plugins/PandaGPT/config.yml` (currently `config_version: 3`). After editing, run `/pandaadmin reload`: the plugin **fully validates and builds the new modules first** and swaps them in only when everything succeeds; on any error the running service is kept and the reason is shown in chat and the console.
 
-> PandaGPT 3.3.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
+> PandaGPT 3.4.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
 
 ## Contents
 
@@ -73,7 +73,9 @@ panda:
       vision: true
 ```
 
-See [Model Providers](Model-Providers.md) for 14 presets and the custom endpoint. Keys can also come from `PANDAGPT_<UPPERCASE_PROVIDER_ID>_API_KEY`.
+See [Model Providers](Model-Providers.md) for 20 presets and the custom endpoint. Keys can also come from `PANDAGPT_<UPPERCASE_PROVIDER_ID>_API_KEY`.
+
+`panda.model_selection.profiles` supports up to 32 named variants. `panda.model_selection.player_choices` enables up to eight player options, empty by default. Preset IDs and profile names work for both defaults and player choices. See [model examples](Model-Providers.md).
 
 ## Requests
 

@@ -17,6 +17,8 @@ Players have no commands; `/pandaadmin` is for server owners (requires `pandagpt
 | `/pandaadmin reload` | Validates and reloads config, languages, skills, prompts, server docs, the recipe index and plugin integrations; keeps the old service on failure. Also starts downloading official textures if they are missing |
 | `/pandaadmin status <online player>` | Inspect eligible and filtered registered tools, reasons, busy state and pending proposal status |
 | `/pandaadmin status` | Provider and model, whether a key is set, skill and tool counts, queues, vision and perception state, per-tick p95 and max, dropped log lines |
+| `/pandaadmin models` | Show the active model, configured alternatives, player choices and available IDs |
+| `/pandaadmin model <id>` | Validate local settings and key presence, save the default and reload. A failure keeps the previous service. No test request is sent |
 | `/pandaadmin clearchat` | Clears every session, in-flight turn and pending command |
 
 ## Permissions
@@ -24,6 +26,7 @@ Players have no commands; `/pandaadmin` is for server owners (requires `pandagpt
 | Permission | Default | Purpose |
 |---|---|---|
 | `pandagpt.use` | everyone | Talk to Panda |
+| `pandagpt.models` | OP | Select an admin-enabled model for the current session |
 | `pandagpt.actions` | OP | Receive and confirm [command proposals](Command-Proposals.md) |
 | `pandagpt.vision` | OP | `look`, `focus_object` and background observation |
 | `pandagpt.vision.debug` | OP | Particles showing ray hits and object outlines |

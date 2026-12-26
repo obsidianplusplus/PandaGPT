@@ -6,7 +6,7 @@ import java.util.List;
  * 模型的一步回复：文本与工具调用。
  *
  * @param signature Gemini 附在文本上的思考签名，需要在下一步原样带回
- * @param reasoningContent 仅供 DeepSeek 工具协议在会话内原样回传，不能写入日志、记忆或用户界面
+ * @param reasoningContent 仅供 DeepSeek、StepFun、Fireworks 工具协议在会话内原样回传，不能写入日志、记忆或用户界面
  */
 public record AiResponse(String text, List<ToolCall> toolCalls, String signature, String reasoningContent) {
     public AiResponse {

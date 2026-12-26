@@ -11,6 +11,16 @@ public final class TurnEvidence {
     public record Receipt(String tool, String reference, boolean partial) {}
 
     private static final Set<String> REFERABLE = Set.of(
+            "expedition_check",
+            "food_supply",
+            "gear_durability",
+            "portal_coordinates",
+            "route_vector",
+            "building_materials",
+            "batch_budget",
+            "storage_capacity",
+            "gathering_budget",
+            "smelting_budget",
             "list_places",
             "locate_place",
             "find_recipes",
@@ -32,6 +42,7 @@ public final class TurnEvidence {
     private final List<Receipt> receipts = new ArrayList<>();
     private final LinkedHashMap<String, String> references = new LinkedHashMap<>();
     private final Set<String> successes = new LinkedHashSet<>();
+    private final Set<String> verifiedReads = new HashSet<>();
     private int declared;
     private long declarationChars;
 
@@ -52,6 +63,9 @@ public final class TurnEvidence {
                     name, FormatUtil.truncate(result.reference(), 100), result.state() == ToolResult.State.PARTIAL));
         if (result.state() == ToolResult.State.ERROR || result.state() == ToolResult.State.PARTIAL) return;
         successes.add(name);
+        // Optional-material calculators can give pure geometry/ratio results without checking inventory.
+        if (!name.equals("building_materials") && !name.equals("batch_budget")
+                || result.content().contains(" carried=")) verifiedReads.add(name);
         if (REFERABLE.contains(name)) {
             String content = result.content();
             // Keep whole candidate rows. Never use a clipped row or import an image as text.
@@ -157,6 +171,14 @@ public final class TurnEvidence {
                     "get_player_status",
                     "craftable_now",
                     "find_recipes",
+                    "expedition_check",
+                    "food_supply",
+                    "gear_durability",
+                    "building_materials",
+                    "smelting_budget",
+                    "batch_budget",
+                    "storage_capacity",
+                    "gathering_budget",
                     "inspect_item"),
             claim("我.{0,6}(?:还有多少钱|有多少钱|余额|存款)|my balance", "economy_balance"),
             claim("左边那个|右边那个|我面前|我眼前|我的准星|what am i looking at", "look", "inspect_target", "focus_object"),
@@ -167,7 +189,7 @@ public final class TurnEvidence {
         for (var expected : LIVE) {
             if (expected.said.matcher(question).find()
                     && !Collections.disjoint(available, expected.tools)
-                    && Collections.disjoint(successes, expected.tools)) return true;
+                    && Collections.disjoint(verifiedReads, expected.tools)) return true;
         }
         return false;
     }

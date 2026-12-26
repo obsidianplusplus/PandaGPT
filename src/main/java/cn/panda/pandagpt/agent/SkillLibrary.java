@@ -39,6 +39,16 @@ public final class SkillLibrary {
     /** 内置技能，对应 JAR 中的 skills/&lt;名称&gt;.md。 */
     public static final List<String> BUILT_IN = List.of(
             "panda",
+            "expeditions",
+            "portals",
+            "materials",
+            "storage",
+            "rescue",
+            "outpost",
+            "logistics",
+            "projects",
+            "coaching",
+            "barter",
             "auraskills",
             "bentobox",
             "citizens",
@@ -83,7 +93,7 @@ public final class SkillLibrary {
             "vision");
 
     private static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,31}");
-    private static final int MAX_SKILLS = 64;
+    private static final int MAX_SKILLS = 80;
     private static final int MAX_BYTES = 16384;
 
     private static final Pattern FUNCTION_NAME = Pattern.compile("[a-z][a-z0-9_]*");

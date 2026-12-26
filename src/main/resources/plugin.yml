@@ -1,5 +1,5 @@
 name: PandaGPT
-version: '3.3.0'
+version: '3.4.0'
 main: cn.panda.pandagpt.ChatGPTIntegration
 api-version: '26.3'
 softdepend: [Vault, PlaceholderAPI, LuckPerms, WorldGuard, GriefPrevention, Towny, Lands, Essentials, CoreProtect, mcMMO, AuraSkills, Citizens, Shopkeepers, Quests, BentoBox, ItemsAdder, Oraxen, Jobs, Multiverse-Core]
@@ -8,12 +8,15 @@ website: https://github.com/obsidianplusplus/PandaGPT
 commands:
   pandaadmin:
     description: 重载配置、查看状态或清除全部会话。
-    usage: /pandaadmin <reload|status [player]|clearchat>
+    usage: /pandaadmin <reload|status [player]|models|model <id>|clearchat>
     permission: pandagpt.admin
 permissions:
   pandagpt.use:
     description: 允许向助手提问。
     default: true
+  pandagpt.models:
+    description: 允许玩家在服主指定的模型列表中切换本人当前会话的模型。
+    default: op
   pandagpt.actions:
     description: 允许接收并确认允许列表中的玩家命令。
     default: op

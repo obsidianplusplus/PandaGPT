@@ -17,12 +17,23 @@ import java.util.UUID;
 /**
  * OpenAI Chat Completions 兼容格式，支持多轮工具调用与图片输入。
  *
- * <p>OpenAI、Azure、xAI、Mistral、Groq、OpenRouter、DeepSeek、通义千问、Kimi、智谱、豆包、硅基流动与自定义兼容接口共用本格式。
+ * <p>兼容协议共享序列化逻辑，仅在匹配到服务商和模型时附带相应扩展字段。
  */
 final class OpenAiFormat implements WireFormat {
-    static final OpenAiFormat INSTANCE = new OpenAiFormat(false);
-    static final OpenAiFormat DEEPSEEK = new OpenAiFormat(true);
-    private final boolean deepSeek;
+    static final OpenAiFormat INSTANCE = new OpenAiFormat(null);
+    static final OpenAiFormat DEEPSEEK = new OpenAiFormat(Provider.DEEPSEEK);
+    private static final OpenAiFormat STEPFUN = new OpenAiFormat(Provider.STEPFUN);
+    private static final OpenAiFormat FIREWORKS = new OpenAiFormat(Provider.FIREWORKS);
+    private final Provider replayProvider;
+
+    static OpenAiFormat forProvider(Provider provider) {
+        return switch (provider) {
+            case DEEPSEEK -> DEEPSEEK;
+            case STEPFUN -> STEPFUN;
+            case FIREWORKS -> FIREWORKS;
+            default -> INSTANCE;
+        };
+    }
 
     @Override
     public URI uri(Settings settings) {
@@ -43,6 +54,7 @@ final class OpenAiFormat implements WireFormat {
         JsonObject body = new JsonObject();
         body.addProperty("model", settings.model());
         body.addProperty(settings.provider().maxTokensField(), request.outputTokens(settings.maxOutputTokens()));
+        applyPresetOptions(body, settings);
         JsonArray messages = new JsonArray();
         JsonObject system = new JsonObject();
         system.addProperty("role", "system");
@@ -52,8 +64,9 @@ final class OpenAiFormat implements WireFormat {
             messages.add(message(
                     m,
                     settings.visionInput(),
-                    deepSeek
-                            && settings.provider() == Provider.DEEPSEEK
+                    settings.provider() == replayProvider
+                            && (replayProvider == Provider.DEEPSEEK
+                                    || !m.toolCalls().isEmpty())
                             && !request.tools().isEmpty()));
         }
         body.add("messages", messages);
@@ -69,6 +82,30 @@ final class OpenAiFormat implements WireFormat {
             body.addProperty("tool_choice", request.finalAnswer() ? "none" : "auto");
         }
         return body.toString();
+    }
+
+    // Chat normally has a small token budget. Limit reasoning only for the tested default model IDs.
+    // Other model profiles receive the common request without these model-specific options.
+    private static void applyPresetOptions(JsonObject body, Settings settings) {
+        if (!settings.provider().defaultModel().equals(settings.model())) return;
+        switch (settings.provider()) {
+            case HUNYUAN -> {
+                JsonObject thinking = new JsonObject();
+                thinking.addProperty("type", "disabled");
+                body.add("thinking", thinking);
+            }
+            case TOGETHER -> {
+                JsonObject reasoning = new JsonObject();
+                reasoning.addProperty("enabled", false);
+                body.add("reasoning", reasoning);
+            }
+            case STEPFUN -> {
+                body.addProperty("reasoning_format", "deepseek-style");
+                body.addProperty("reasoning_effort", "low");
+            }
+            case CEREBRAS, SAMBANOVA -> body.addProperty("reasoning_effort", "low");
+            default -> {}
+        }
     }
 
     private static JsonObject message(Message m, boolean vision, boolean replayReasoning) {
@@ -166,7 +203,8 @@ final class OpenAiFormat implements WireFormat {
         if (text.isBlank() && calls.isEmpty()) {
             throw new LocalizedIOException("ai.empty");
         }
-        String reasoning = deepSeek
+        String reasoning = replayProvider != null
+                        && (replayProvider == Provider.DEEPSEEK || !calls.isEmpty())
                         && message.has("reasoning_content")
                         && message.get("reasoning_content").isJsonPrimitive()
                         && message.getAsJsonPrimitive("reasoning_content").isString()
@@ -175,7 +213,7 @@ final class OpenAiFormat implements WireFormat {
         return new AiResponse(text.strip(), calls, null, reasoning);
     }
 
-    private OpenAiFormat(boolean deepSeek) {
-        this.deepSeek = deepSeek;
+    private OpenAiFormat(Provider replayProvider) {
+        this.replayProvider = replayProvider;
     }
 }

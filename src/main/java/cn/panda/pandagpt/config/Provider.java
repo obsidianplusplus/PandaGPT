@@ -40,6 +40,17 @@ public enum Provider {
             "https://api.siliconflow.cn/v1/chat/completions",
             "deepseek-ai/DeepSeek-V3",
             false),
+    HUNYUAN("hunyuan", Wire.OPENAI, "https://tokenhub.tencentmaas.com/v1/chat/completions", "hy4-flash", true),
+    STEPFUN("stepfun", Wire.OPENAI, "https://api.stepfun.com/v1/chat/completions", "step-5", true),
+    TOGETHER("together", Wire.OPENAI, "https://api.together.ai/v1/chat/completions", "Qwen/Qwen3.5-9B", true),
+    FIREWORKS(
+            "fireworks",
+            Wire.OPENAI,
+            "https://api.fireworks.ai/inference/v1/chat/completions",
+            "accounts/fireworks/models/glm-5p3-flash",
+            true),
+    CEREBRAS("cerebras", Wire.OPENAI, "https://api.cerebras.ai/v1/chat/completions", "gpt-oss-120b", false),
+    SAMBANOVA("sambanova", Wire.OPENAI, "https://api.sambanova.ai/v1/chat/completions", "gpt-oss-120b", false),
     CUSTOM("custom", Wire.OPENAI, "", "", false);
 
     /** 请求/响应线格式。 */

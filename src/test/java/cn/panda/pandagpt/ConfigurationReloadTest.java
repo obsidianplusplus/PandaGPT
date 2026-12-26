@@ -86,4 +86,42 @@ class ConfigurationReloadTest {
             plugin.memory().close();
         }
     }
+
+    @Test
+    void adminModelSwitchPersistsOnlyAfterValidationAndFailedSelectionLeavesServiceLive() throws Exception {
+        ChatGPTIntegration plugin = plugin();
+        doCallRealMethod().when(plugin).selectDefaultModel(anyString());
+        var path = folder.resolve("config.yml");
+        var c = TestSupport.config();
+        c.set("panda.model_selection.gemini.api_key", "test-key");
+        c.set("panda.model_selection.profiles.fast.provider", "gemini");
+        c.set("panda.model_selection.profiles.fast.model", "variant-2");
+        c.set("panda.model_selection.profiles.fast.vision", false);
+        c.set("panda.model_selection.player_choices", java.util.List.of("fast"));
+        c.save(path.toFile());
+        plugin.loadService();
+        try {
+            assertTrue(plugin.service().models().choices().containsKey("fast"));
+            plugin.selectDefaultModel("fast");
+            var active = plugin.service();
+            assertEquals("variant-2", plugin.settings().model());
+            assertFalse(plugin.settings().visionInput());
+            assertTrue(active.models().choices().isEmpty());
+            assertEquals(
+                    "fast",
+                    YamlConfiguration.loadConfiguration(path.toFile()).getString("panda.model_selection.provider"));
+            String saved = Files.readString(path);
+            assertThrows(IllegalArgumentException.class, () -> plugin.selectDefaultModel("not-a-profile"));
+            assertThrows(IllegalArgumentException.class, () -> plugin.selectDefaultModel("../bad"));
+            assertSame(active, plugin.service());
+            assertEquals(saved, Files.readString(path));
+            plugin.loadService();
+            assertEquals("variant-2", plugin.settings().model());
+        } finally {
+            plugin.perception().close();
+            plugin.vision().close();
+            plugin.service().close();
+            plugin.memory().close();
+        }
+    }
 }

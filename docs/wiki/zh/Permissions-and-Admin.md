@@ -17,6 +17,8 @@
 | `/pandaadmin reload` | 校验后重载配置、语言、技能、提示词、服务器资料、配方索引与插件集成；失败时保留原服务。缺少官方纹理时同时开始下载 |
 | `/pandaadmin status <在线玩家>` | 列出当前会话可用的工具、已注册但被过滤的工具及原因、生成状态和待确认状态。仅显示名称与状态 |
 | `/pandaadmin status` | 服务商与模型、是否已配置密钥、技能与工具数量、队列、视觉与感知状态、每 tick 耗时 p95 与最大值、丢弃的日志数 |
+| `/pandaadmin models` | 当前模型、已配置的备选项、玩家可选列表以及服务商编号 |
+| `/pandaadmin model <编号>` | 校验密钥是否已配置及所选配置，再保存默认选项并重载。失败保留原服务。不会向供应商发送试用请求 |
 | `/pandaadmin clearchat` | 清除全服的会话、进行中的回合与待确认命令 |
 
 ## 权限
@@ -24,6 +26,7 @@
 | 权限 | 默认 | 用途 |
 |---|---|---|
 | `pandagpt.use` | 所有玩家 | 和 Panda 说话 |
+| `pandagpt.models` | OP | 在服主开放的选项中切换当前会话模型 |
 | `pandagpt.actions` | OP | 接收并确认[命令提案](Command-Proposals.md) |
 | `pandagpt.vision` | OP | `look`、`focus_object` 与后台观察 |
 | `pandagpt.vision.debug` | OP | 用粒子显示射线命中点与对象轮廓 |

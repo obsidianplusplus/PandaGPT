@@ -10,7 +10,7 @@
 
 配置文件位于 `plugins/PandaGPT/config.yml`（当前版本 `config_version: 3`）。修改后执行 `/pandaadmin reload`：插件会**先完整校验并构建新的模块**，全部成功后才替换正在运行的服务；任何错误都会保留旧服务，并在聊天与控制台说明原因。
 
-> PandaGPT 3.3.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
+> PandaGPT 3.4.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
 
 ## 目录
 
@@ -73,7 +73,9 @@ panda:
       vision: true
 ```
 
-14 种预设和自定义接口见[模型服务商](Model-Providers.md)。密钥也可通过环境变量 `PANDAGPT_<服务商编号大写>_API_KEY` 提供。
+20 种预设和自定义接口见[模型服务商](Model-Providers.md)。密钥也可通过环境变量 `PANDAGPT_<服务商编号大写>_API_KEY` 提供。
+
+`panda.model_selection.profiles` 可配置最多 32 个模型别名。`panda.model_selection.player_choices` 是允许玩家自选的列表，最多 8 项，默认为空。服务商编号或配置别名都能作为默认值和可选项。详见[模型配置示例](Model-Providers.md)。
 
 ## 请求
 

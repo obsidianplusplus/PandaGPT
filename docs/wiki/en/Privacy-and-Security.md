@@ -8,6 +8,10 @@
 
 # 🛡️ Privacy & Security
 
+## Data when switching models
+
+The `player_choices` list is empty by default. Players need both an enabled option and `pandagpt.models`. Switching clears temporary chat, protocol state, plans, references and pending commands. Future snapshots, relevant long-term memories, tool results and enabled images may go to the newly selected provider. Memory distillation continues to use the server default. Provider failures do not automatically send a request elsewhere. Use `panda style` to change the tone without switching models.
+
 ## What is sent to the model
 
 | Data | When |

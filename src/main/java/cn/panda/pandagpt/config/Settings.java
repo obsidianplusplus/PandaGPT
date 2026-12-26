@@ -66,7 +66,11 @@ public record Settings(
     }
 
     public static Settings load(FileConfiguration c) {
-        Provider provider = Provider.parse(text(c, "panda.model_selection.provider", "gemini"));
+        return ModelCatalog.resolve(c, ModelCatalog.current(c));
+    }
+
+    static Settings loadFor(FileConfiguration c, Provider provider, String profile) {
+
         String section = "panda.model_selection." + provider.id() + ".";
         String key = c.getString(section + "api_key", "").trim();
         // 非空环境变量优先于配置文件，便于不把密钥写入磁盘。
@@ -100,7 +104,7 @@ public record Settings(
         if (!"player".equalsIgnoreCase(c.getString("panda.command_awareness.executor", "player"))) {
             throw new LocalizedException("config.executor_unsupported");
         }
-        String model = text(c, section + "model", provider.defaultModel());
+        String model = text(c, (profile == null ? section : profile) + "model", provider.defaultModel());
         if (!model.matches("[A-Za-z0-9._:/-]+")) {
             throw new LocalizedException("config.model_invalid");
         }
@@ -122,7 +126,9 @@ public record Settings(
                 key,
                 url,
                 model,
-                c.getBoolean(section + "vision", provider.defaultVision()),
+                profile != null && c.contains(profile + "vision")
+                        ? c.getBoolean(profile + "vision")
+                        : c.getBoolean(section + "vision", provider.defaultVision()),
                 text(c, "panda.personality", "You are Panda, a Minecraft assistant."),
                 trigger,
                 c.getStringList("panda.trigger_aliases").stream()

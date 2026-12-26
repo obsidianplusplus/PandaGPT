@@ -21,7 +21,7 @@
 
 ### 1️⃣ 放入插件
 
-从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.3.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
+从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.4.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
 
 首次启动会生成：
 
@@ -30,7 +30,7 @@ plugins/PandaGPT/
 ├── config.yml          # 主配置
 ├── knowledge.md        # 服务器资料（规则、玩法、插件说明）
 ├── lang/*.yml          # 12 种语言文件，可直接修改
-├── skills/*.md         # 43 个技能，可修改、新增或关闭
+├── skills/*.md         # 53 个技能，可修改、新增或关闭
 ├── prompts/*.md        # system.md、proactive.md、runtime.md
 ├── assets/             # 自动下载的官方纹理（vanilla-26.3.zip）
 ├── memory/<UUID>.json  # 地点、目标、笔记与游戏记忆（v3）
@@ -44,7 +44,7 @@ plugins/PandaGPT/
 ```yaml
 panda:
   model_selection:
-    provider: 'deepseek'        # 14 个预设或自定义接口
+    provider: 'deepseek'        # 20 个预设或自定义接口
     deepseek:
       api_key: 'sk-...'
       model: 'deepseek-chat'
@@ -124,7 +124,7 @@ panda:
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物位于 `target/PandaGPT-3.3.0.jar`。更多细节见 [开发指南](Development.md)。
+产物位于 `target/PandaGPT-3.4.0.jar`。更多细节见 [开发指南](Development.md)。
 
 <!-- nav:bottom -->
 ---

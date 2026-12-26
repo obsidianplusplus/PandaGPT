@@ -12,7 +12,7 @@
 
 **A zero-command Minecraft AI agent that sees, remembers, looks things up and reminds you. Players just talk.**
 
-Paper 26.3 · Java 25 · 14 provider presets and a custom endpoint · 19 plugin integrations · 43 skills · 12 languages
+Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 19 plugin integrations · 53 skills · 12 languages
 
 </div>
 
@@ -33,11 +33,11 @@ Paper 26.3 · Java 25 · 14 provider presets and a custom endpoint · 19 plugin 
 
 ### Getting started
 - 📦 [Installation & Upgrading](Installation.md): drop in the JAR, add a key, official textures download themselves
-- 🤖 [Model Providers](Model-Providers.md): OpenAI, Gemini, Claude, DeepSeek, Qwen, Kimi, GLM, Doubao and more (14 presets plus custom)
+- 🤖 [Model Providers](Model-Providers.md): OpenAI, Gemini, Claude, DeepSeek, Qwen, Kimi, GLM, Doubao and more (20 presets plus custom)
 - 💬 [Talking to Panda](Talking-to-Panda.md): how the zero-command interface works, with lots of examples
 
 ### How it works
-- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 81 tools
+- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 91 tools
 - 🧭 [Agent Runtime](Agent-Runtime.md): model-maintained plans, activity interpretations and bounded checks
 - 🧠 [Game Memory & Distillation](Game-Memory.md): recover the right event, fact, plan or lesson when needed
 - 📜 [Skills & Prompts](Skills-and-Prompts.md): progressively disclosed skills and how to write your own
@@ -66,7 +66,7 @@ Paper 26.3 · Java 25 · 14 provider presets and a custom endpoint · 19 plugin 
 flowchart LR
     P["🎮 Player<br/>panda what is this?"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
     A -->|load_skill| S["📜 Skills"]
-    A -->|tool calls| T["🛠️ 81 tools<br/>bounded concurrent reads"]
+    A -->|tool calls| T["🛠️ 91 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World / inventory / memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision reconstruction"]

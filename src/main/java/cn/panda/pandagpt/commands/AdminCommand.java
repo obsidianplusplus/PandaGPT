@@ -18,7 +18,7 @@ import org.bukkit.command.TabCompleter;
  * <p>玩家没有任何命令，一切都通过在聊天中和 Panda 说话完成。线程：服务器主线程。
  */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> ACTIONS = List.of("reload", "status", "clearchat");
+    private static final List<String> ACTIONS = List.of("reload", "status", "clearchat", "models", "model");
 
     private final ChatGPTIntegration plugin;
 
@@ -31,6 +31,21 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         if (!sender.hasPermission("pandagpt.admin")) {
             return true;
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("model")) {
+            try {
+                String id = args[1].toLowerCase(Locale.ROOT);
+                plugin.selectDefaultModel(id);
+                Lang.send(sender, Prefix.PANDA, NamedTextColor.GREEN, "menu.current", id);
+            } catch (Exception failure) {
+                Lang.send(
+                        sender,
+                        Prefix.PANDA,
+                        NamedTextColor.RED,
+                        "admin.reload_failed",
+                        ChatGPTIntegration.describe(sender, failure));
+            }
+            return true;
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("status")) {
             var target = plugin.getServer().getPlayerExact(args[1]);
             sender.sendMessage(Component.text(
@@ -39,6 +54,19 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         }
         String action = args.length == 1 ? args[0].toLowerCase(Locale.ROOT) : "";
         switch (action) {
+            case "models", "model" -> {
+                var catalog = plugin.service().models();
+                Lang.send(sender, Prefix.PANDA, NamedTextColor.GOLD, "menu.current", catalog.active());
+                sender.sendMessage(Component.text(
+                        "provider=" + plugin.settings().provider().id() + " model="
+                                + plugin.settings().model()
+                                + " vision=" + plugin.settings().visionInput() + "\nconfigured=["
+                                + String.join(", ", catalog.configured())
+                                + "]\nplayer_choices=["
+                                + String.join(", ", catalog.choices().keySet()) + "]\n"
+                                + String.join(", ", catalog.names()),
+                        NamedTextColor.AQUA));
+            }
             case "status" ->
                 sender.sendMessage(Component.text(plugin.service().status() + "; "
                         + plugin.vision().status() + "; " + plugin.perception().status()));
@@ -69,7 +97,14 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1 || !sender.hasPermission("pandagpt.admin")) {
+        if (!sender.hasPermission("pandagpt.admin")) return List.of();
+        if (args.length == 2 && args[0].equalsIgnoreCase("model")) {
+            String typed = args[1].toLowerCase(Locale.ROOT);
+            return plugin.service().models().configured().stream()
+                    .filter(id -> id.startsWith(typed))
+                    .toList();
+        }
+        if (args.length != 1) {
             return List.of();
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);

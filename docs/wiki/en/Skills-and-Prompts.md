@@ -25,7 +25,7 @@ flowchart LR
     F --> D
 ```
 
-In 3.3.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
+In 3.4.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
 
 The first step declares up to 12 ordinary tools plus two discovery tools. The model can call declared tools directly. For detailed guidance, `load_skill(name)` returns the instructions and adds that skill’s eligible tools on the next step. `find_tools(query)` takes a task, skill or function name of 1–200 characters and returns up to 6 matches. If none match, it lists eligible names for another search. Both operations count toward the tool budget.
 
@@ -56,7 +56,7 @@ When the player asks about events:
 | `always` | | `true` keeps the full text in the system prompt |
 | `requires` | | Integration IDs or plugin names, comma-separated; the skill loads only when all are present |
 
-The limit is 64 loaded skills and 16 KiB per file. Headers are parsed line by line. Keep lists on one line. In this example, “金兔集市” and “Paper Moon” raise the rank of the listed tools. Keywords are local ranking hints. They cannot force calls, change permissions or trigger Panda in regular chat. Use `panda.trigger_aliases` for alternative names.
+The limit is 80 loaded skills and 16 KiB per file. Headers are parsed line by line. Keep lists on one line. In this example, “金兔集市” and “Paper Moon” raise the rank of the listed tools. Keywords are local ranking hints. They cannot force calls, change permissions or trigger Panda in regular chat. Use `panda.trigger_aliases` for alternative names.
 
 ### Customising
 
@@ -67,15 +67,19 @@ The limit is 64 loaded skills and 16 KiB per file. Headers are parsed line by li
 | Enable only with a plugin | Add `requires: <integration id or plugin name>` |
 | Disable skills | `panda.agent.disabled_skills: [commands, vision]`. Other enabled skills can still list the same tools |
 
-On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.3.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
+On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.4.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
 
-### Built-in skills (43)
+### Built-in skills (53)
 
 <details open>
-<summary><b>🧩 Core and general (16, with tools)</b></summary>
+<summary><b>🧩 Core and general (20, with tools)</b></summary>
 
 | Skill | Purpose | Tools |
 |---|---|---|
+| `expeditions` | Expedition supplies and equipment | expedition_check, gear_durability, food_supply |
+| `portals` | Coordinate conversion and bearings | portal_coordinates, route_vector |
+| `materials` | Materials, batches and gathering | building_materials, batch_budget, gathering_budget |
+| `storage` | Storage and fuel | storage_capacity, smelting_budget |
 | `panda` | Core behavior, tasks, conversation and pending commands (always on) | get_player_status and 8 more |
 | `places` | Remember, forget and list places; direction and distance | remember_place and 3 more |
 | `navigation` | Action-bar arrow and private particle guidance; web-map links | guide_to, stop_guidance, map_link |
@@ -96,10 +100,16 @@ On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.3.0 b
 </details>
 
 <details>
-<summary><b>📚 Knowledge-only skills (8, no tools)</b></summary>
+<summary><b>📚 Knowledge-only skills (14, no tools)</b></summary>
 
 | Skill | Content |
 |---|---|
+| `rescue` | Retrieving drops and checking risks after death |
+| `outpost` | Temporary camps and shelters |
+| `logistics` | Cross-dimension shipments and route planning |
+| `projects` | Milestones and material estimates |
+| `coaching` | Progressive hints and practice |
+| `barter` | Comparing offers from shops, villagers and players |
 | `teleport` | Picks the best way to travel: walking guidance, Nether transit, homes, warps, teleport requests |
 | `combat` | Gear, enchantments, potions and food; Ender Dragon, Wither and Warden strategy |
 | `farming` | Crop conditions, automatic farms, animal breeding |

@@ -21,7 +21,7 @@
 
 ### 1️⃣ Install the plugin
 
-Download `PandaGPT-3.3.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
+Download `PandaGPT-3.4.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
 
 The first start creates:
 
@@ -30,7 +30,7 @@ plugins/PandaGPT/
 ├── config.yml          # main configuration
 ├── knowledge.md        # server documentation (rules, gameplay, plugins)
 ├── lang/*.yml          # 12 language files, editable
-├── skills/*.md         # 43 skills: edit, add or disable
+├── skills/*.md         # 53 skills: edit, add or disable
 ├── prompts/*.md        # system.md, proactive.md, runtime.md
 ├── assets/             # auto-downloaded official textures (vanilla-26.3.zip)
 ├── memory/<UUID>.json  # places, goals, notes and game memory (v3)
@@ -44,7 +44,7 @@ Edit `plugins/PandaGPT/config.yml`, pick a provider and paste its key:
 ```yaml
 panda:
   model_selection:
-    provider: 'openai'          # 14 provider presets or custom
+    provider: 'openai'          # 20 provider presets or custom
     openai:
       api_key: 'sk-...'
       model: 'gpt-4.1-mini'
@@ -124,7 +124,7 @@ Reloads and restarts clear working plans and pending checks rather than restorin
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-The JAR is written to `target/PandaGPT-3.3.0.jar`. See [Development](Development.md) for details.
+The JAR is written to `target/PandaGPT-3.4.0.jar`. See [Development](Development.md) for details.
 
 <!-- nav:bottom -->
 ---

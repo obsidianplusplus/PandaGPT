@@ -25,7 +25,7 @@ flowchart LR
     F --> D
 ```
 
-3.3.0 会为每位玩家、每种回合生成目录。带工具的技能必须至少有一个工具可用。只有部分可用时，简介会标明可用范围，说明中提到不可用工具的行会被过滤。纯知识技能仍可加载。`always: true` 会把过滤后的说明直接放入系统提示。
+3.4.0 会为每位玩家、每种回合生成目录。带工具的技能必须至少有一个工具可用。只有部分可用时，简介会标明可用范围，说明中提到不可用工具的行会被过滤。纯知识技能仍可加载。`always: true` 会把过滤后的说明直接放入系统提示。
 
 首步最多给出 12 个普通工具声明，另有两个发现工具。模型可直接使用已声明的工具。需要详细步骤时，`load_skill(name)` 会返回说明并在下一步增加该技能的授权工具。`find_tools(query)` 支持 1–200 字符的任务、技能或工具名，一次最多匹配 6 项。无匹配时返回可用名称供重试。两种操作都计入工具预算。
 
@@ -56,7 +56,7 @@ always: false
 | `always` | | `true` 时全文常驻系统提示 |
 | `requires` | | 依赖的集成编号或插件名，逗号分隔；不满足时技能不加载 |
 
-最多 64 个已加载技能，单个文件最大 16 KiB。头部按行解析，列表应写在同一行。上例中“金兔集市”和“Paper Moon”会提高所列工具的排序。关键词只在本地参与排序，不能强制调用工具、改变权限或让普通聊天触发 Panda。唤醒称呼请用 `panda.trigger_aliases`。
+最多 80 个已加载技能，单个文件最大 16 KiB。头部按行解析，列表应写在同一行。上例中“金兔集市”和“Paper Moon”会提高所列工具的排序。关键词只在本地参与排序，不能强制调用工具、改变权限或让普通聊天触发 Panda。唤醒称呼请用 `panda.trigger_aliases`。
 
 ### 自定义方式
 
@@ -67,15 +67,19 @@ always: false
 | 只在装了某插件时启用 | 在头部写 `requires: <集成编号或插件名>` |
 | 关闭技能 | `panda.agent.disabled_skills: [commands, vision]`。其他启用技能列出的同名工具仍可能可用 |
 
-从 3.2.0 升级时，已识别的原版技能和提示词副本自动使用 3.3.0 内置内容，磁盘原件保留。修改过的文件继续优先。自定义 `vision.md` 如需准星检查，请把 `inspect_target` 加入 `tools`。自定义说明中请删去要求模型复述玩家原话的步骤，`update_plan`、`add_note` 和 `remember_game_memory` 由服务器绑定原文。
+从 3.2.0 升级时，已识别的原版技能和提示词副本自动使用 3.4.0 内置内容，磁盘原件保留。修改过的文件继续优先。自定义 `vision.md` 如需准星检查，请把 `inspect_target` 加入 `tools`。自定义说明中请删去要求模型复述玩家原话的步骤，`update_plan`、`add_note` 和 `remember_game_memory` 由服务器绑定原文。
 
-### 内置技能（43 个）
+### 内置技能（53 个）
 
 <details open>
-<summary><b>🧩 核心与通用（16 个，带工具）</b></summary>
+<summary><b>🧩 核心与通用（20 个，带工具）</b></summary>
 
 | 技能 | 用途 | 工具 |
 |---|---|---|
+| `expeditions` | 远征检查、耐久和口粮 | expedition_check, gear_durability, food_supply |
+| `portals` | 维度换算和方位 | portal_coordinates, route_vector |
+| `materials` | 材料、批量成本和采集 | building_materials, batch_budget, gathering_budget |
+| `storage` | 仓储与燃料 | storage_capacity, smelting_budget |
 | `panda` | 核心行为、任务、对话与待确认命令（常驻） | get_player_status 等 9 个 |
 | `places` | 记住、忘记、列出地点，告诉玩家方向与距离 | remember_place 等 4 个 |
 | `navigation` | 动作栏箭头与私有粒子路线导航，网页地图链接 | guide_to, stop_guidance, map_link |
@@ -96,10 +100,16 @@ always: false
 </details>
 
 <details>
-<summary><b>📚 纯知识技能（8 个，不带工具）</b></summary>
+<summary><b>📚 纯知识技能（14 个，不带工具）</b></summary>
 
 | 技能 | 内容 |
 |---|---|
+| `rescue` | 死亡后找回物资与风险检查 |
+| `outpost` | 选择临时营地、规划小屋 |
+| `logistics` | 跨维度物资运输与分段路线 |
+| `projects` | 分阶段估算工程量和当前进度 |
+| `coaching` | 分步提示与练习 |
+| `barter` | 商店、村民与玩家报价比较 |
 | `teleport` | 选择最合适的出行方式：走路导航、地狱交通、家、传送点、传送请求 |
 | `combat` | 装备、附魔、药水与食物评估；末影龙、凋灵、监守者等 Boss 策略 |
 | `farming` | 作物生长条件、自动化农场、动物繁殖 |

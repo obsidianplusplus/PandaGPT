@@ -162,4 +162,56 @@ class ToolRouterTest {
         assertTrue(small.route("load_skill", arg("name", "fest")).content().startsWith("ERROR"));
         assertFalse(names(small).contains("festival_index"));
     }
+
+    @Test
+    void expeditionAndPlannerQuestionsExposeSpecificTools() {
+        var examples = Map.of(
+                "我这身能去下界吗",
+                "expedition_check",
+                "哪件装备快坏了",
+                "gear_durability",
+                "口粮够吗",
+                "food_supply",
+                "算一下下界门坐标",
+                "portal_coordinates",
+                "两点间的高差",
+                "route_vector",
+                "方块足够铺地板吗",
+                "building_materials",
+                "每批出三个",
+                "batch_budget",
+                "跑几趟",
+                "gathering_budget",
+                "需要几个箱子",
+                "storage_capacity",
+                "要多少煤炭",
+                "smelting_budget");
+        examples.forEach((q, tool) -> {
+            var selected = names(route(q));
+            assertTrue(selected.contains(tool), q + " " + selected);
+            assertTrue(selected.size() <= 14);
+        });
+    }
+
+    @Test
+    void scenarioGuidesAreSearchableAndExposeOnlyEligibleFunctions() {
+        tools.remove("shopkeepers_trades");
+        var router = route("你好");
+        assertTrue(router.route("find_tools", arg("query", "比较报价")).content().contains("barter"));
+        String guide = router.route("load_skill", arg("name", "barter")).content();
+        assertTrue(guide.contains("batch_budget"));
+        assertFalse(guide.contains("shopkeepers_trades"));
+        assertTrue(names(router).contains("batch_budget"));
+        assertFalse(names(router).contains("shopkeepers_trades"));
+        assertTrue(names(route("我想捡回装备")).contains("last_death"));
+    }
+
+    @Test
+    void geometryAloneDoesNotCountAsCheckingCarriedMaterials() {
+        var turn = new TurnEvidence();
+        turn.record("building_materials", ToolResult.ok("Required 40. No material or inventory evaluated."), 1);
+        assertTrue(turn.missingRead("我包里够吗", Set.of("building_materials")));
+        turn.record("building_materials", ToolResult.ok("Material=STONE carried=5 missing=35"), 1);
+        assertFalse(turn.missingRead("我包里够吗", Set.of("building_materials")));
+    }
 }

@@ -14,12 +14,12 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.3.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.4.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
-![Providers](https://img.shields.io/badge/provider_presets-14%2Bcustom-8957e5?style=flat-square)
+![Providers](https://img.shields.io/badge/provider_presets-20%2Bcustom-8957e5?style=flat-square)
 ![Integrations](https://img.shields.io/badge/plugin_integrations-19-d29922?style=flat-square)
-![Skills](https://img.shields.io/badge/skills-43-0a7ea4?style=flat-square)
+![Skills](https://img.shields.io/badge/skills-53-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-12-cf222e?style=flat-square)
 
 [✨ Highlights](#-highlights) · [🎬 Demo](#-a-conversation) · [🚀 Quick start](#-quick-start) · [🤖 Models](#-supported-models) · [🧩 Features](#-features) · [🔌 Plugins](#-plugin-ecosystem) · [📚 Wiki](docs/wiki/en/Home.md) · [📝 Changelog](CHANGELOG.en.md)
@@ -41,7 +41,7 @@ Try `panda help me get home` or `@Panda! What is this?`. Send `panda chat mode` 
 <td width="33%" valign="top">
 
 ### 🧠 A real agent
-The first turn selects a small set from 81 tools and 43 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
+The first turn selects a small set from 91 tools and 53 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
 
 </td>
 <td width="33%" valign="top">
@@ -72,6 +72,20 @@ Every state change needs the player's confirmation and runs as that player. Work
 </td>
 </tr>
 </table>
+
+## Try the new features in 3.4.0
+
+Send `panda examples` for a list tailored to your permissions. Click a suggestion to edit it in chat before sending.
+
+| Task | Try saying |
+|---|---|
+| Expedition check | `panda Am I ready for the Nether? What am I missing?` |
+| Material costs | `panda How many blocks for four walls around a 5×4 footprint, three high, with a 1×2 doorway?` |
+| Storage | `panda How many empty 27-slot chests for 1800 cobblestone?` |
+| Answer style | `panda style coach` or `panda style short` |
+| Model selection | `panda models` lists options. `panda model fast` picks an enabled profile. |
+
+Admins can inspect choices with `/pandaadmin models` and persist a server default with `/pandaadmin model <id>`, which reloads the plugin. Players need a configured `player_choices` list and `pandagpt.models`. Switching clears the temporary chat, plan and pending commands. See [model and data settings](docs/wiki/en/Model-Providers.md).
 
 ## 🎬 A conversation
 
@@ -104,7 +118,7 @@ Keep your data folder and replace the old JAR while the server is stopped. Run `
 
 > Requirements: **Paper 26.3** · **Java 25** · an API key for a model with tool calling
 
-**1. Install**: put `PandaGPT-3.3.0.jar` in `plugins/` and restart.
+**1. Install**: put `PandaGPT-3.4.0.jar` in `plugins/` and restart.
 
 **2. Add a key**: edit `plugins/PandaGPT/config.yml`
 
@@ -136,6 +150,10 @@ panda:
 - **xAI** Grok
 - **Mistral** AI
 - **Groq**
+- **Together AI**
+- **Fireworks AI**
+- **Cerebras**
+- **SambaNova**
 
 </td>
 <td valign="top">
@@ -146,6 +164,8 @@ panda:
 - **Zhipu GLM**
 - **Doubao** (Volcengine Ark)
 - **SiliconFlow**
+- **Tencent Hunyuan** (TokenHub)
+- **StepFun**
 
 </td>
 <td valign="top">
@@ -197,8 +217,8 @@ Native adapters now cover NPCs, shop trading sessions, quest stages, islands, cu
 ```mermaid
 flowchart LR
     P["🎮 Player talks"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
-    A -->|load_skill| S["📜 43 skills"]
-    A -->|tool calls| T["🛠️ 81 tools<br/>bounded concurrent reads"]
+    A -->|load_skill| S["📜 53 skills"]
+    A -->|tool calls| T["🛠️ 91 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World · inventory · memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision"]
@@ -270,11 +290,12 @@ flowchart LR
 | Permission | Default | Purpose |
 |---|:---:|---|
 | `pandagpt.use` | everyone | Talk to Panda |
+| `pandagpt.models` | OP | Select an admin-enabled model for the current session |
 | `pandagpt.actions` | OP | Confirm command proposals |
 | `pandagpt.vision` | OP | Vision and background observation |
 | `pandagpt.vision.debug` | OP | Debug particles |
 | `pandagpt.blockhistory` | OP | CoreProtect lookups |
-| `pandagpt.admin` | OP | `/pandaadmin reload · status · clearchat` |
+| `pandagpt.admin` | OP | `/pandaadmin reload · status · models · model · clearchat` |
 
 ## 🛠️ Building
 
@@ -282,7 +303,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-Output: `target/PandaGPT-3.3.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
+Output: `target/PandaGPT-3.4.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
 
 ---
 

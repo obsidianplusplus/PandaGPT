@@ -10,6 +10,13 @@
 
 > Start with `panda` or `@panda` in chat. These examples use the default name. Available features depend on your server settings and permissions.
 
+## Choose examples, style and model
+
+- `panda examples` or `panda help` lists suggestions for the tools available to you. Click to edit before sending.
+- `panda style` lists four styles. Use `panda style short` for conclusions, `panda style detailed` for explanations, `panda style coach` for one step at a time and `panda style auto` to reset. Style changes preserve the conversation.
+- `panda models` shows your choices. With permission, use `panda model fast` for a profile named fast or `panda model default` to return to the default. Switching clears temporary chat, plans and pending commands. Reminders and long-term memory remain. Related game records may be sent to the new provider.
+- Menu and style controls run locally. Leaving the server, reloading, session expiry or clearing sessions resets these preferences.
+
 ## Trigger rules
 
 - The name matches only at the beginning, case-insensitively. Try `panda hi`, `@Panda! look here` or `Panda: where am I?`. Chinese, Japanese and Korean text can follow directly, as in `panda帮我回家`. Neither `pandastore` nor a mid-sentence mention triggers Panda.

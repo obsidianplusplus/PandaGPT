@@ -20,7 +20,7 @@ interface WireFormat {
 
     static WireFormat of(Provider provider) {
         return switch (provider.wire()) {
-            case OPENAI -> provider == Provider.DEEPSEEK ? OpenAiFormat.DEEPSEEK : OpenAiFormat.INSTANCE;
+            case OPENAI -> OpenAiFormat.forProvider(provider);
             case GEMINI -> GeminiFormat.INSTANCE;
             case ANTHROPIC -> AnthropicFormat.INSTANCE;
         };

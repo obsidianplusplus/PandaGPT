@@ -76,7 +76,9 @@ panda:
     placeholder_denylist: ['ip', 'address', 'password', 'token', 'email', 'uuid'] # 包含这些片段的变量一律不解析，防止泄露隐私。
     block_history_days: 7 # CoreProtect 方块记录最多查询的天数（需要 pandagpt.blockhistory 权限）。
   model_selection:
-    provider: 'gemini' # openai gemini anthropic azure xai mistral groq openrouter deepseek qwen moonshot zhipu doubao siliconflow custom
+    provider: 'gemini' # openai gemini anthropic azure xai mistral groq openrouter deepseek qwen moonshot zhipu doubao siliconflow hunyuan stepfun together fireworks cerebras sambanova custom
+    profiles: {} # 例如 {fast: {provider: gemini, model: 填写模型ID, vision: true}}。上方 provider 也可填写自定义配置名。
+    player_choices: [] # 仅有 pandagpt.models 权限的玩家可选，例如 [fast, deepseek]。切换会清除临时对话。
     # 只需填写所选服务商的 api_key；模型名称会随服务商更新，请以服务商控制台为准。
     openai: # OpenAI
       api_key: '' # 也可以设置环境变量 PANDAGPT_<服务商>_API_KEY，例如 PANDAGPT_OPENAI_API_KEY
@@ -147,6 +149,36 @@ panda:
       api_key: ''
       api_url: 'https://api.siliconflow.cn/v1/chat/completions'
       model: 'deepseek-ai/DeepSeek-V3'
+      vision: false
+    hunyuan: # 腾讯混元 · TokenHub
+      api_key: ''
+      api_url: 'https://tokenhub.tencentmaas.com/v1/chat/completions'
+      model: 'hy4-flash'
+      vision: true
+    stepfun: # 阶跃星辰
+      api_key: ''
+      api_url: 'https://api.stepfun.com/v1/chat/completions'
+      model: 'step-5'
+      vision: true
+    together: # Together AI
+      api_key: ''
+      api_url: 'https://api.together.ai/v1/chat/completions'
+      model: 'Qwen/Qwen3.5-9B'
+      vision: true
+    fireworks: # Fireworks AI
+      api_key: ''
+      api_url: 'https://api.fireworks.ai/inference/v1/chat/completions'
+      model: 'accounts/fireworks/models/glm-5p3-flash'
+      vision: true
+    cerebras: # Cerebras
+      api_key: ''
+      api_url: 'https://api.cerebras.ai/v1/chat/completions'
+      model: 'gpt-oss-120b'
+      vision: false
+    sambanova: # SambaNova
+      api_key: ''
+      api_url: 'https://api.sambanova.ai/v1/chat/completions'
+      model: 'gpt-oss-120b'
       vision: false
     custom: # 任意 OpenAI Chat Completions 兼容接口（需支持工具调用）
       api_key: ''

@@ -14,6 +14,7 @@ import cn.panda.pandagpt.agent.TurnEvidence;
 import cn.panda.pandagpt.agent.tools.RuntimeTools;
 import cn.panda.pandagpt.ai.AiProvider;
 import cn.panda.pandagpt.ai.Message;
+import cn.panda.pandagpt.config.ModelCatalog;
 import cn.panda.pandagpt.config.Settings;
 import cn.panda.pandagpt.i18n.Lang;
 import cn.panda.pandagpt.i18n.Lang.Prefix;
@@ -65,6 +66,8 @@ public final class AssistantService implements AutoCloseable {
     private static final class Session {
         final Conversation history;
         final AgentRuntime runtime;
+        String model = ModelCatalog.DEFAULT;
+        ChatMenu.Style style = ChatMenu.Style.AUTO;
         long lastAccepted = Long.MIN_VALUE;
         long touched;
         // 工作线程会读取它来判断回合是否已被取消。
@@ -135,6 +138,11 @@ public final class AssistantService implements AutoCloseable {
     private final SkillLibrary skills;
     private final ToolRegistry tools;
     private final AgentRunner runner;
+    private ModelCatalog catalog;
+
+    private record Alternate(AgentRunner runner, AiProvider client) {}
+
+    private final Map<String, Alternate> alternates = new LinkedHashMap<>();
     private final ThreadPoolExecutor workers;
     // 按插入顺序排列；提问时把会话移到末尾，因此表头始终是最久未提问的会话。
     private final Map<UUID, Session> sessions = new LinkedHashMap<>();
@@ -189,6 +197,7 @@ public final class AssistantService implements AutoCloseable {
             Function<Player, String> snapshot) {
         this.plugin = plugin;
         this.settings = settings;
+        this.catalog = ModelCatalog.single(settings);
         this.provider = provider;
         this.logger = logger;
         this.prompts = prompts;
@@ -212,6 +221,127 @@ public final class AssistantService implements AutoCloseable {
                 new ArrayBlockingQueue<>(settings.queueSize()),
                 Thread.ofPlatform().daemon().name("pandagpt-ai-", 0).factory(),
                 new ThreadPoolExecutor.AbortPolicy());
+    }
+
+    /** Called during configuration, before the replacement service is published. */
+    public void installModels(ModelCatalog catalog, Function<Settings, AiProvider> factory) {
+        if (closed || !alternates.isEmpty() || !sessions.isEmpty())
+            throw new IllegalStateException("Models already active");
+        this.catalog = catalog;
+        catalog.choices().forEach((id, choice) -> {
+            AiProvider client = factory.apply(choice);
+            var alternate = new AgentRunner(
+                    client,
+                    choice.agent(),
+                    skills,
+                    this::onMain,
+                    playerId -> {
+                        Player current = plugin.getServer().getPlayer(playerId);
+                        return current != null && current.hasPermission("pandagpt.models") ? current : null;
+                    },
+                    choice.contextBudget());
+            alternates.put(id, new Alternate(alternate, client));
+        });
+    }
+
+    public ModelCatalog models() {
+        return catalog;
+    }
+
+    private static boolean allowedModel(Player player, Session session) {
+        return session == null || session.model.equals(ModelCatalog.DEFAULT) || player.hasPermission("pandagpt.models");
+    }
+
+    private Settings selectedSettings(Session session) {
+        return session == null ? settings : catalog.choices().getOrDefault(session.model, settings);
+    }
+
+    private AgentRunner selectedRunner(Session session) {
+        return session.model.equals(ModelCatalog.DEFAULT)
+                ? runner
+                : alternates.get(session.model).runner();
+    }
+
+    private static final Pattern SELECT = Pattern.compile("(?iu)^(model|切换模型|切換模型|模型|style|风格|風格)\\s+([^\\s]{1,64})$");
+
+    private boolean localOption(Player player, String text) {
+        UUID id = player.getUniqueId();
+        Session previous = sessions.get(id);
+        String current = previous == null ? ModelCatalog.DEFAULT : previous.model;
+        switch (text.toLowerCase(java.util.Locale.ROOT)) {
+            case "玩法", "帮助", "幫助", "示例", "examples", "help" -> {
+                ChatMenu.help(
+                        player,
+                        settings.trigger(),
+                        toolsFor(player, AgentTurn.Kind.CONVERSATION).keySet());
+                return true;
+            }
+            case "模型", "可用模型", "models", "model" -> {
+                ChatMenu.models(player, settings, catalog, current);
+                return true;
+            }
+            case "风格", "風格", "style" -> {
+                ChatMenu.styles(player, settings.trigger(), previous == null ? ChatMenu.Style.AUTO : previous.style);
+                return true;
+            }
+        }
+        var match = SELECT.matcher(text);
+        boolean reset = text.equals("恢复默认模型") || text.equals("恢復默認模型");
+        if (!reset && !match.matches()) return false;
+        String name = reset ? ModelCatalog.DEFAULT : match.group(2).toLowerCase(java.util.Locale.ROOT);
+        boolean style = !reset
+                && (match.group(1).equalsIgnoreCase("style")
+                        || match.group(1).equals("风格")
+                        || match.group(1).equals("風格"));
+        if (style) {
+            ChatMenu.Style choice = ChatMenu.Style.parse(name);
+            if (choice == null) {
+                ChatMenu.styles(player, settings.trigger(), previous == null ? ChatMenu.Style.AUTO : previous.style);
+                return true;
+            }
+            Session session = session(id, clock.millis());
+            if (session == null) tell(player, "service.sessions_full");
+            else {
+                session.style = choice;
+                ChatMenu.styles(player, settings.trigger(), choice);
+            }
+            return true;
+        }
+        if (name.equals("默认") || name.equals("默認")) name = ModelCatalog.DEFAULT;
+        if (!name.equals(ModelCatalog.DEFAULT)
+                && (!player.hasPermission("pandagpt.models") || !alternates.containsKey(name))) {
+            tell(player, "menu.unavailable");
+            ChatMenu.models(player, settings, catalog, current);
+            return true;
+        }
+        if (!name.equals(current)) {
+            if (previous != null && (previous.requestId != null || previous.queued != null)) {
+                tell(player, "service.in_flight");
+                return true;
+            }
+            Session session = session(id, clock.millis());
+            if (session == null) {
+                tell(player, "service.sessions_full");
+                return true;
+            }
+            // Isolate the history and provider-specific protocol, while preserving the cooldown and the user's style.
+            cancelProactive(id);
+            actions.cancel(id);
+            session.history.clear();
+            session.runtime.clear();
+            session.references = Map.of();
+            session.lastTools = Set.of();
+            session.model = name;
+            logger.event(
+                    id, "model_selected provider=" + selectedSettings(session).provider());
+        }
+        Lang.send(
+                player,
+                Prefix.PANDA,
+                NamedTextColor.GREEN,
+                "menu.current",
+                name.equals(ModelCatalog.DEFAULT) ? catalog.active() : name);
+        return true;
     }
 
     /** 玩家在聊天中对 Panda 说的话。 */
@@ -240,7 +370,14 @@ public final class AssistantService implements AutoCloseable {
             return;
         }
         if (actions.hasPending(player.getUniqueId()) && !actions.enabled(player)) actions.cancel(player.getUniqueId());
-        if (settings.apiKey().isBlank()) {
+        expire();
+        if (!allowedModel(player, sessions.get(player.getUniqueId()))) {
+            clear(player.getUniqueId());
+            tell(player, "menu.unavailable");
+            return;
+        }
+        if (localOption(player, question)) return;
+        if (selectedSettings(sessions.get(player.getUniqueId())).apiKey().isBlank()) {
             tell(player, "service.no_api_key");
             return;
         }
@@ -250,7 +387,6 @@ public final class AssistantService implements AutoCloseable {
         }
         UUID id = player.getUniqueId();
         long now = clock.millis();
-        expire();
         Session session = session(id, now);
         if (session == null) {
             tell(player, "service.sessions_full");
@@ -281,7 +417,7 @@ public final class AssistantService implements AutoCloseable {
                         "\n" + plugin.memory().gameContext(id, player.getWorld().getUID(), question, now),
                         String::concat);
             }
-            system = render("system", context);
+            system = render("system", context) + session.style.prompt();
         } catch (RuntimeException e) {
             logger.event(id, "context_error type=" + e.getClass().getSimpleName());
             tell(player, "service.context_failed");
@@ -309,12 +445,13 @@ public final class AssistantService implements AutoCloseable {
                 available,
                 cancelled,
                 routing(session));
+        AgentRunner chosen = selectedRunner(session);
         try {
             session.task = workers.submit(() -> {
                 AgentRunner.Outcome outcome = null;
                 Msg failure = null;
                 try {
-                    outcome = runner.run(plan);
+                    outcome = chosen.run(plan);
                 } catch (CancellationException e) {
                     failure = Msg.of("service.cancelled");
                 } catch (InterruptedException e) {
@@ -332,8 +469,8 @@ public final class AssistantService implements AutoCloseable {
             player.sendActionBar(Lang.component(player, Prefix.NONE, NamedTextColor.GRAY, Msg.of("service.thinking")));
             logger.event(
                     id,
-                    "request=" + requestId + " accepted provider=" + settings.provider() + " eligible="
-                            + available.size());
+                    "request=" + requestId + " accepted provider="
+                            + selectedSettings(session).provider() + " eligible=" + available.size());
         } catch (RejectedExecutionException e) {
             session.requestId = null;
             session.task = null;
@@ -493,7 +630,10 @@ public final class AssistantService implements AutoCloseable {
         expected.task = null;
         expected.touched = clock.millis();
         Player player = plugin.getServer().getPlayer(id);
-        if (player == null || !player.isOnline() || !player.hasPermission("pandagpt.use")) {
+        if (player == null
+                || !player.isOnline()
+                || !player.hasPermission("pandagpt.use")
+                || !allowedModel(player, expected)) {
             clear(id);
             return;
         }
@@ -619,7 +759,8 @@ public final class AssistantService implements AutoCloseable {
         UUID id = player.getUniqueId();
         if (closed
                 || !settings.agent().proactive()
-                || !configured()
+                || !allowedModel(player, sessions.get(id))
+                || selectedSettings(sessions.get(id)).apiKey().isBlank()
                 || !proactiveAllowed(player)
                 || occupied(player)
                 || proactiveInFlight.containsKey(id)
@@ -665,12 +806,13 @@ public final class AssistantService implements AutoCloseable {
         if (policy != null) job.abandon = () -> policy.release(candidate, clock.millis(), false);
         var plan = new AgentRunner.Plan(
                 turn, language, system, messages, available, () -> closed || job.cancelled, routing(session));
+        AgentRunner chosen = selectedRunner(session);
         proactiveInFlight.put(id, job);
         try {
             job.task = workers.submit(() -> {
                 AgentRunner.Outcome outcome = null;
                 try {
-                    outcome = runner.run(plan);
+                    outcome = chosen.run(plan);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (Exception e) {
@@ -685,6 +827,7 @@ public final class AssistantService implements AutoCloseable {
                             || job.cancelled
                             || sessions.get(id) != session
                             || current == null
+                            || !allowedModel(current, session)
                             || !proactiveAllowed(current)
                             || occupied(current)
                             || clock.millis() >= expiresAt
@@ -750,7 +893,11 @@ public final class AssistantService implements AutoCloseable {
             return;
         }
         Player player = plugin.getServer().getPlayer(id);
-        if (player == null || !settings.agent().proactive() || !configured() || !proactiveAllowed(player)) {
+        if (player == null
+                || !settings.agent().proactive()
+                || !allowedModel(player, session)
+                || selectedSettings(session).apiKey().isBlank()
+                || !proactiveAllowed(player)) {
             session.runtime.cancelFollowUp();
             return;
         }
@@ -847,7 +994,8 @@ public final class AssistantService implements AutoCloseable {
         variables.put("language", language);
         String capabilities = skills.catalog(available.keySet());
         if (available.containsKey("look")) {
-            if (!settings.visionInput()) capabilities += "\n本轮视觉只返回文字观察，不能向模型附图。";
+            if (!selectedSettings(sessions.get(player.getUniqueId())).visionInput())
+                capabilities += "\n本轮视觉只返回文字观察，不能向模型附图。";
             if (!player.hasPermission("pandagpt.vision.debug")) capabilities += "\n可以核对区域，不能显示粒子高亮。";
         } else if (!player.hasPermission("pandagpt.vision")) capabilities += "\n玩家未获视觉权限。可以让玩家描述目标，或查询已知地点。";
         if (!available.containsKey("propose_command") && available.containsKey("guide_to"))
@@ -1029,7 +1177,15 @@ public final class AssistantService implements AutoCloseable {
                     };
             out.append(tool.name()).append(" [").append(why).append("] ");
         }
-        return out.append("\nbusy=")
+        Session session = sessions.get(id);
+        return out.append("\nmodel_choice=")
+                .append(
+                        session == null || session.model.equals(ModelCatalog.DEFAULT)
+                                ? catalog.active()
+                                : session.model)
+                .append(" style=")
+                .append(session == null ? "auto" : session.style.id())
+                .append(" busy=")
                 .append(busy(id))
                 .append(" pending=")
                 .append(actions.hasPending(id))
@@ -1040,7 +1196,8 @@ public final class AssistantService implements AutoCloseable {
 
     public String status() {
         return "log_dropped=" + logger.droppedEvents() + ", provider=" + settings.provider() + ", model="
-                + settings.model() + ", configured=" + configured() + ", active=" + workers.getActiveCount()
+                + settings.model() + ", active_model=" + catalog.active() + ", alternate_models=" + alternates.size()
+                + ", configured=" + configured() + ", active=" + workers.getActiveCount()
                 + ", queued=" + workers.getQueue().size() + ", sessions=" + sessions.size() + ", skills="
                 + skills.all().size() + ", tools=" + tools.all().size() + ", actions="
                 + (settings.commandAwareness() && settings.allowExecution()) + ", runtime="
@@ -1059,6 +1216,7 @@ public final class AssistantService implements AutoCloseable {
         clearAll();
         rescue.clear();
         workers.shutdownNow();
+        alternates.values().forEach(entry -> entry.client().close());
         provider.close();
         logger.close();
     }

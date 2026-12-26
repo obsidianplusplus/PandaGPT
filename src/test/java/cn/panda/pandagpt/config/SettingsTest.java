@@ -66,4 +66,41 @@ class SettingsTest {
         assertEquals(0, Settings.load(config).agent().runtime().maxFollowUps());
         assertTrue(Settings.load(config).agent().runtime().enabled());
     }
+
+    @Test
+    void namedModelsInheritOnlyTheIntendedCredentialsAndEndpoint() {
+        var c = TestSupport.config();
+        c.set("panda.model_selection.gemini.api_key", "private-value");
+        c.set("panda.model_selection.profiles.fast.provider", "gemini");
+        c.set("panda.model_selection.profiles.fast.model", "models/example");
+        c.set("panda.model_selection.player_choices", java.util.List.of("fast", "fast"));
+        Settings main = Settings.load(c);
+        ModelCatalog models = ModelCatalog.load(c, main);
+        assertEquals(1, models.choices().size());
+        var fast = models.choices().get("fast");
+        assertEquals(main.apiKey(), fast.apiKey());
+        assertEquals(main.apiUrl(), fast.apiUrl());
+        assertEquals("models/example", fast.model());
+        assertFalse(models.choices().toString().contains("private-value"));
+        assertThrows(UnsupportedOperationException.class, () -> models.choices().clear());
+        c.set("panda.model_selection.profiles.fast.api_url", "https://example.invalid");
+        assertThrows(IllegalArgumentException.class, () -> ModelCatalog.load(c, main));
+    }
+
+    @Test
+    void profileNamesAndFieldsAreStrict() {
+        for (String name : java.util.List.of("default", "gemini", "bad/name", "BAD", "no spaces")) {
+            var c = TestSupport.config();
+            c.set("panda.model_selection.profiles." + name + ".provider", "openai");
+            c.set("panda.model_selection.profiles." + name + ".model", "test");
+            assertThrows(IllegalArgumentException.class, () -> ModelCatalog.load(c, Settings.load(c)), name);
+        }
+        var c = TestSupport.config();
+        c.set("panda.model_selection.player_choices", java.util.List.of("unlisted"));
+        assertThrows(IllegalArgumentException.class, () -> ModelCatalog.load(c, Settings.load(c)));
+        c.set("panda.model_selection.player_choices", java.util.List.of("gemini"));
+        c.set("panda.model_selection.profiles.fast.provider", "openai");
+        c.set("panda.model_selection.profiles.fast.model", "bad id?");
+        assertThrows(IllegalArgumentException.class, () -> ModelCatalog.load(c, Settings.load(c)));
+    }
 }

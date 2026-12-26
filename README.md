@@ -14,12 +14,12 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.3.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.4.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
-![Providers](https://img.shields.io/badge/模型预设-14%2B自定义-8957e5?style=flat-square)
+![Providers](https://img.shields.io/badge/模型预设-20%2B自定义-8957e5?style=flat-square)
 ![Integrations](https://img.shields.io/badge/插件集成-19-d29922?style=flat-square)
-![Skills](https://img.shields.io/badge/技能-43-0a7ea4?style=flat-square)
+![Skills](https://img.shields.io/badge/技能-53-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/语言-12-cf222e?style=flat-square)
 
 [✨ 亮点](#-亮点) · [🎬 体验](#-一段对话) · [🚀 快速开始](#-快速开始) · [🤖 模型](#-支持的模型) · [🧩 功能](#-功能全景) · [🔌 插件](#-插件生态) · [📚 Wiki](docs/wiki/zh/Home.md) · [📝 更新日志](CHANGELOG.md)
@@ -41,7 +41,7 @@
 <td width="33%" valign="top">
 
 ### 🧠 真正的 Agent
-从 81 个工具和 43 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
+从 91 个工具和 53 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
 
 </td>
 <td width="33%" valign="top">
@@ -72,6 +72,20 @@
 </td>
 </tr>
 </table>
+
+## 3.4.0 可以直接试的玩法
+
+发 `panda 玩法` 打开按权限生成的示例列表。点选只会填入聊天框，你可以先改数字再发。
+
+| 想做的事 | 试着说 |
+|---|---|
+| 出发前检查 | `panda 我这身能下界吗？先说最缺什么` |
+| 计算用料 | `panda 围一圈 5×4、高 3 的圆石墙，留 1×2 的门洞，要多少圆石？` |
+| 装箱和运输 | `panda 1800 个圆石分装到 27 格的空箱，要几个箱子？` |
+| 定制回答 | `panda 风格 教练` 或 `panda 风格 简洁` |
+| 选择模型 | `panda 模型` 查看选项，`panda 切换模型 fast` 使用已开放的配置 |
+
+服主可用 `/pandaadmin models` 查看可选模型，`/pandaadmin model <编号>` 切换全服默认配置并重载。玩家自选默认关闭，需要配置 `player_choices` 和 `pandagpt.models` 权限。切换会清空临时对话、计划和待确认命令。详见[模型配置与数据范围](docs/wiki/zh/Model-Providers.md)。
 
 ## 🎬 一段对话
 
@@ -104,7 +118,7 @@
 
 > 环境：**Paper 26.3** · **Java 25** · 一个支持工具调用的模型 API 密钥
 
-**1. 安装**：把 `PandaGPT-3.3.0.jar` 放进 `plugins/` 并重启。
+**1. 安装**：把 `PandaGPT-3.4.0.jar` 放进 `plugins/` 并重启。
 
 **2. 填写密钥**：编辑 `plugins/PandaGPT/config.yml`
 
@@ -136,6 +150,10 @@ panda:
 - **xAI** Grok
 - **Mistral** AI
 - **Groq**
+- **Together AI**
+- **Fireworks AI**
+- **Cerebras**
+- **SambaNova**
 
 </td>
 <td valign="top">
@@ -146,6 +164,8 @@ panda:
 - **智谱 GLM**
 - **豆包**（火山方舟）
 - **硅基流动**
+- **腾讯混元**（TokenHub）
+- **阶跃星辰**
 
 </td>
 <td valign="top">
@@ -197,8 +217,8 @@ panda:
 ```mermaid
 flowchart LR
     P["🎮 玩家说话"] --> A["🧠 Agent<br/>系统提示 + 技能目录"]
-    A -->|load_skill| S["📜 43 个技能"]
-    A -->|调用工具| T["🛠️ 81 个工具<br/>独立只读工具受控并发"]
+    A -->|load_skill| S["📜 53 个技能"]
+    A -->|调用工具| T["🛠️ 91 个工具<br/>独立只读工具受控并发"]
     T --> W["🌍 世界 · 背包 · 记忆"]
     T --> I["🔌 插件 API"]
     T --> V["👁️ 视觉重建"]
@@ -270,11 +290,12 @@ flowchart LR
 | 权限 | 默认 | 用途 |
 |---|:---:|---|
 | `pandagpt.use` | 所有人 | 和 Panda 说话 |
+| `pandagpt.models` | OP | 在服主开放的选项中切换当前会话模型 |
 | `pandagpt.actions` | OP | 确认命令提案 |
 | `pandagpt.vision` | OP | 视觉重建与后台观察 |
 | `pandagpt.vision.debug` | OP | 调试粒子 |
 | `pandagpt.blockhistory` | OP | 查询 CoreProtect 记录 |
-| `pandagpt.admin` | OP | `/pandaadmin reload · status · clearchat` |
+| `pandagpt.admin` | OP | `/pandaadmin reload · status · models · model · clearchat` |
 
 ## 🛠️ 构建
 
@@ -282,7 +303,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物：`target/PandaGPT-3.3.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
+产物：`target/PandaGPT-3.4.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
 
 ---
 

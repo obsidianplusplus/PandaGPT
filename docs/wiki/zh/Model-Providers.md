@@ -8,7 +8,7 @@
 
 # 🤖 模型服务商
 
-PandaGPT 提供 **14 种服务商配置和 1 个自定义接口**。配置好目标服务商的密钥、地址与模型后，切换 `panda.model_selection.provider` 并重载即可。
+PandaGPT 提供 **20 种服务商配置和 1 个自定义接口**。配置好目标服务商的密钥、地址与模型后，切换 `panda.model_selection.provider` 并重载即可。
 
 ## 一览
 
@@ -28,6 +28,12 @@ PandaGPT 提供 **14 种服务商配置和 1 个自定义接口**。配置好目
 | `zhipu` | 智谱 · GLM | OpenAI 兼容 | `glm-4.6` | ❌ |
 | `doubao` | 火山方舟 · 豆包 | OpenAI 兼容 | `doubao-seed-1-6-250615` | ✅ |
 | `siliconflow` | 硅基流动 | OpenAI 兼容 | `deepseek-ai/DeepSeek-V3` | ❌ |
+| `hunyuan` | [腾讯混元 · TokenHub](https://cloud.tencent.com/document/product/1823/131208) | OpenAI 兼容 | `hy4-flash` | ✅ |
+| `stepfun` | [阶跃星辰](https://platform.stepfun.com/docs/zh/guides/models/step-5) | OpenAI 兼容 | `step-5` | ✅ |
+| `together` | [Together AI](https://docs.together.ai/docs/serverless/models) | OpenAI 兼容 | `Qwen/Qwen3.5-9B` | ✅ |
+| `fireworks` | [Fireworks AI](https://fireworks.ai/models/fireworks/glm-5p3-flash) | OpenAI 兼容 | `accounts/fireworks/models/glm-5p3-flash` | ✅ |
+| `cerebras` | [Cerebras](https://inference-docs.cerebras.ai/capabilities/tool-use) | OpenAI 兼容 | `gpt-oss-120b` | ❌ |
+| `sambanova` | [SambaNova](https://docs.sambanova.ai/docs/api-reference/chat-completions/create-chat-based-completion) | OpenAI 兼容 | `gpt-oss-120b` | ❌ |
 | `custom` | 任意 OpenAI 兼容接口 | OpenAI 兼容 | 需填写 | ❌ |
 
 > ⚠️ 模型名称会随服务商更新而变化，表中只是默认值。请以服务商控制台中你的账号实际可用的模型为准。
@@ -59,9 +65,44 @@ panda:
 | `model` | 模型名，只允许字母、数字和 `._:/-` |
 | `vision` | 是否把视觉采样的图片发给模型。关闭后 Agent 只拿到文字形式的观察结果（对象编号、方块、距离、实体），视觉功能仍然可用，只是看不到像素 |
 
+## 让服主和玩家切换模型
+
+`panda.model_selection.provider` 可以填写上表中的编号，也可以填写 `profiles` 中的配置名。一个服务商可以有多个配置名，共用这一服务商的密钥和接口地址。下例假定已为 Together AI 与 Cerebras 配置密钥，将这些字段合并进已有的 `model_selection` 区域即可。
+
+```yaml
+panda:
+  model_selection:
+    provider: together
+    profiles:
+      text_only:
+        provider: together
+        model: Qwen/Qwen3.5-9B
+        vision: false
+    player_choices: [text_only, cerebras]
+```
+
+- 自定义配置最多 32 项。每项填写 `provider` 和 `model`，`vision` 可选，省略时沿用服务商配置。配置名限 1 至 32 个小写英文字母、数字、短横线或下划线，首字符须为字母或数字。`default` 和内置服务商编号是保留名。
+- 服主执行 `/pandaadmin models` 可查当前模型、已配置的选项和玩家候选。`/pandaadmin model text_only` 更改全服默认值、保存配置并重载服务。配置完整不代表模型账号已取得访问权限。
+- `player_choices` 默认空列表，最多列出 8 个不同的编号或配置名。只有显式列出、已配置密钥的备选项会向具备 `pandagpt.models` 的玩家开放。服主可先仅开放同一服务商的不同配置。
+- 玩家在聊天发送 `panda 模型` 查看选项，发送 `panda 切换模型 text_only` 切换当前会话，发送 `panda 恢复默认模型` 回到服主默认值。请等待当前回答和排队消息完成。成功切换会清空临时对话、候选引用、任务计划和未确认命令，并取消相关后台工作。独立提醒和长期游戏记忆仍保留，后续回答可能把相关游戏记录发送给新服务商。
+- 更换模型后可用 `panda 看看我的背包，做一把铁镐还差什么` 测试多步工具调用，再用 `panda 那斧头呢` 检查追问。
+
+### 3.4.0 新预设的接入差异
+
+| 编号 | 默认行为和官方参考 |
+|---|---|
+| `hunyuan` | 使用腾讯云 TokenHub 的标准接口和对应 API Key。`hy4-flash` 预设关闭深度思考，支持图片与函数调用。参见[深度思考设置](https://cloud.tencent.com/document/product/1823/131208)和[接入示例](https://developer.cloud.tencent.com/article/2793945)。 |
+| `stepfun` | 默认使用国内地址。海外账号应按控制台修改为相应地址。`step-5` 使用低推理强度，保留工具请求的协议字段。参见[工具调用示例](https://platform.stepfun.com/cookbook/step-5-tool-calling)和[请求参数](https://platform.stepfun.com/docs/zh/api-reference/chat/chat-completion-create)。 |
+| `together` | `Qwen/Qwen3.5-9B` 预设关闭推理模式，支持图片和工具调用。参见[模型清单](https://docs.together.ai/docs/serverless/models)和[推理开关](https://docs.together.ai/docs/inference/chat/reasoning)。 |
+| `fireworks` | 使用完整的 `accounts/fireworks/models/...` 模型路径。参见[调用示例](https://docs.fireworks.ai/getting-started/quickstart)和[多步工具调用](https://docs.fireworks.ai/guides/reasoning)。 |
+| `cerebras` | 使用文本模型 `gpt-oss-120b` 和低推理强度。参见[工具兼容性](https://inference-docs.cerebras.ai/capabilities/tool-use)和[推理设置](https://inference-docs.cerebras.ai/capabilities/reasoning)。 |
+| `sambanova` | 使用 SambaNova 的独立密钥和接口，默认也是 `gpt-oss-120b` 和低推理强度。参见[聊天接口参数](https://docs.sambanova.ai/docs/api-reference/chat-completions/create-chat-based-completion)和[工具示例](https://docs.sambanova.ai/docs/en/integrations/smolagents)。 |
+
+上述推理开关及强度只对对应预设中的默认模型 ID 生效。更换模型时请核对图片、工具和输出预算。推理模型可能先消耗部分输出额度，若频繁出现截断，请检查 `panda.max_output_tokens` 以及请求和回合超时。
+
 ## 工具调用兼容性
 
-3.3.0 会在同一回合内逐步增加工具声明。请选支持多轮函数调用的模型，使用网关时保留工具名称、参数、调用编号、结果及下述协议字段。能进行普通文本聊天的接口也可能缺少工具能力。可先用 `panda 看看我的背包，做一把铁镐还差什么` 测试连续查询，再用 `panda 那斧头呢` 测试追问。
+插件会在同一回合内逐步增加工具声明。请选支持多轮函数调用的模型，使用网关时保留工具名称、参数、调用编号、结果及下述协议字段。能进行普通文本聊天的接口也可能缺少工具能力。
 
 模型的 `vision` 参数只控制是否发送图片。采样还需启用 `panda.vision.enabled` 并具有 `pandagpt.vision` 权限。准星工具 `inspect_target` 使用单射线，返回文字结果。
 
@@ -102,7 +143,7 @@ panda:
 
 - **豆包**：`model` 可以填写模型名或火山方舟的推理接入点 ID（`ep-...`）。
 - **通义千问**：想使用图片，请换成视觉模型（例如 `qwen-vl-plus`）并设置 `vision: true`。
-- **DeepSeek** 使用 `provider: deepseek` 时，若模型返回 `reasoning_content`，插件会在后续带工具的请求中原样回传。开启历史且预算允许时，最终回复的这一字段也会随该轮一起暂存在会话内存。它不会作为答复显示、写入对话日志或存入游戏记忆。`custom` 和其他兼容接口不启用这种回传。
+- **DeepSeek** 使用 `provider: deepseek` 时，若模型返回 `reasoning_content`，插件会在后续带工具的请求中原样回传。开启历史且预算允许时，最终回复的这一字段也会随该轮一起暂存在会话内存。它不会作为答复显示、写入对话日志或存入游戏记忆。StepFun 和 Fireworks 仅对工具调用消息回传此字段。自定义接口与其他兼容预设不回传该字段。
 
 </details>
 

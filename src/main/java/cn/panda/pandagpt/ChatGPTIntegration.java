@@ -6,12 +6,14 @@ import cn.panda.pandagpt.agent.ToolRegistry;
 import cn.panda.pandagpt.agent.tools.AssistantTools;
 import cn.panda.pandagpt.agent.tools.BuildTools;
 import cn.panda.pandagpt.agent.tools.CommandTools;
+import cn.panda.pandagpt.agent.tools.ExpeditionTools;
 import cn.panda.pandagpt.agent.tools.GoalTools;
 import cn.panda.pandagpt.agent.tools.InspectTools;
 import cn.panda.pandagpt.agent.tools.JournalTools;
 import cn.panda.pandagpt.agent.tools.MemoryTools;
 import cn.panda.pandagpt.agent.tools.NavigationTools;
 import cn.panda.pandagpt.agent.tools.PlaceTools;
+import cn.panda.pandagpt.agent.tools.PlanningTools;
 import cn.panda.pandagpt.agent.tools.ReminderTools;
 import cn.panda.pandagpt.agent.tools.RuntimeTools;
 import cn.panda.pandagpt.agent.tools.VisionTools;
@@ -144,6 +146,14 @@ public final class ChatGPTIntegration extends JavaPlugin {
 
     /** 先校验并构建全部新模块；任何一步失败都会保留正在运行的旧服务。 */
     public void loadService() throws IOException {
+        configureService(null);
+    }
+
+    public void selectDefaultModel(String id) throws IOException {
+        configureService(cn.panda.pandagpt.config.ModelCatalog.validate(id));
+    }
+
+    private void configureService(String selectedModel) throws IOException {
         Path folder = getDataFolder().toPath();
         Path path = folder.resolve("config.yml");
         YamlConfiguration candidate = new YamlConfiguration();
@@ -171,7 +181,10 @@ public final class ChatGPTIntegration extends JavaPlugin {
                 folder,
                 candidate.getString("panda.language.default", Messages.FALLBACK),
                 candidate.getBoolean("panda.language.per_player", true));
+        if (selectedModel != null) candidate.set("panda.model_selection.provider", selectedModel);
         Settings next = Settings.load(candidate);
+        if (selectedModel != null && next.apiKey().isBlank()) throw new LocalizedException("service.no_api_key");
+        var catalog = cn.panda.pandagpt.config.ModelCatalog.load(candidate, next);
         if (next.maxPromptChars() >= next.contextBudget()) {
             throw new LocalizedException("config.prompt_exceeds_budget");
         }
@@ -228,12 +241,21 @@ public final class ChatGPTIntegration extends JavaPlugin {
                 .register(ReminderTools.create(this))
                 .register(JournalTools.create(this))
                 .register(MemoryTools.create(this))
-                .register(InspectTools.create(this));
+                .register(InspectTools.create(this))
+                .register(ExpeditionTools.create(this))
+                .register(PlanningTools.create(this));
         for (Integration integration : detected.active()) {
             registry.register(integration.tools(this));
         }
         AssistantService replacement =
                 new AssistantService(this, next, provider, log, nextPrompts, nextSkills, registry);
+        try {
+            replacement.installModels(catalog, HttpAiProvider::new);
+        } catch (RuntimeException failure) {
+            replacement.close();
+            if (nextTextures != previousTextures) nextTextures.close();
+            throw failure;
+        }
         VisionController nextVision =
                 new VisionController(this, next.vision(), folder, nextTextures, Clock.systemUTC());
         if (features == null) {

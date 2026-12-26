@@ -8,6 +8,14 @@
 
 Player-facing and server-owner changes, configuration updates and upgrade notes, with the latest changes first.
 
+## 3.4.0 · Expedition planning, building and model selection
+
+- Add ten read-only tools covering expedition supplies, durability, food, portal conversion, routes, materials, batch costs, gathering, storage and fuel. Four tool skills and six scenario guides bring the totals to 91 registered tools and 53 skills.
+- Add editable `panda examples` suggestions and automatic, short, detailed and coaching styles. Menus work without a model call.
+- Add Hunyuan, StepFun, Together AI, Fireworks AI, Cerebras and SambaNova presets and named profiles sharing a provider's credentials.
+- Add `/pandaadmin models` and `/pandaadmin model <id>`. Session-level model selection requires both `player_choices` and `pandagpt.models`. Switching clears temporary history and pending actions, keeping independent reminders and game memory.
+- Update all 12 translations, bilingual guides and regression tests.
+
 ## 3.3.0 · Conversation and tool use
 
 - Accept CJK text next to the trigger, punctuation, aliases, opt-in 60-second chat, an explicit stop and one queued follow-up. New installs use a 1000 ms cooldown. Existing values remain in effect. A legacy `max_steps: 1` now allows two steps.
