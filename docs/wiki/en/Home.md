@@ -37,7 +37,7 @@ Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 19 plugin 
 - 💬 [Talking to Panda](Talking-to-Panda.md): how the zero-command interface works, with lots of examples
 
 ### How it works
-- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 91 tools
+- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 95 tools
 - 🧭 [Agent Runtime](Agent-Runtime.md): model-maintained plans, activity interpretations and bounded checks
 - 🧠 [Game Memory & Distillation](Game-Memory.md): recover the right event, fact, plan or lesson when needed
 - 📜 [Skills & Prompts](Skills-and-Prompts.md): progressively disclosed skills and how to write your own
@@ -66,7 +66,7 @@ Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 19 plugin 
 flowchart LR
     P["🎮 Player<br/>panda what is this?"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
     A -->|load_skill| S["📜 Skills"]
-    A -->|tool calls| T["🛠️ 91 tools<br/>bounded concurrent reads"]
+    A -->|tool calls| T["🛠️ 95 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World / inventory / memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision reconstruction"]

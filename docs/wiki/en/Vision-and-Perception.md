@@ -10,6 +10,36 @@
 
 PandaGPT can identify a block under the crosshair or reconstruct a first-person view using resource-pack models and textures. Both work on the server without a client mod.
 
+## Start with a local scan
+
+1. Use `panda vision` to see suggestions. Clicking fills in the chat input.
+2. Send `panda scan`, hold still and open chat. Hover over a colored square for the first block hit, position and estimated distance.
+3. Each cell in the 15×5 grid represents one ray. Gold means up to 4 blocks, aqua over 4 through 12, purple farther, blue no hit in range and dark gray unknown. With perception enabled, the scan also lists the first local issue ahead and up to three sample-visible entities. Red exclamation marks indicate entities targeting the player.
+4. A scan makes no model request and writes no image or long-term location. With perception enabled, follow-up AI queries can read this short-lived observation. Ambient observations and crosshair checks leave the requested scene intact.
+
+## Lenses and views
+
+| Lens | Use | Defaults |
+|---|---|---|
+| `quick` | Local checks and text answers | 64×36, at most 2,304 rays, up to 48 blocks, 2 s cooldown |
+| `normal` | Layouts, buildings and distant targets | 160×90, up to 96 blocks, 10 s cooldown |
+| `zoom` | Detail near the crosshair | 3× magnification via denser rays in a narrower field, normal range and cooldown |
+
+Each `look` sends at most one view. `annotated` includes IDs, `clean` keeps the block view free of labels, `spatial` shows first-hit distance and contours, and `text` skips images. The same synthetic scene appears below with badges and with distance coloring from warm yellow through mint and teal to dark purple.
+
+![Annotated view](../../perception-preview.png) ![Spatial view](../../spatial-preview.png)
+
+## Follow up on a scene
+
+| Tool | Use |
+|---|---|
+| `search_scene` | Filter by screen third, entity or material. Returns up to ten nearest matches. Region direction uses the centroid and distance uses the nearest sampled point. |
+| `inspect_pixel` | Use thousandths from `look` or `search_scene`. The top left is (0,0), center (500,500), bottom right (1000,1000). An even grid has no exact center ray. |
+| `measure_scene` | Supply one `capture_id` and two IDs such as `#1` and `E2`. Anchors use the first sampled block center or entity box center. Large regions may have anchors far from their edges. |
+| `compare_scene` | Compare shared positions and entities visible in both recent requested scans. Leaving the field of view does not prove disappearance. |
+
+All four queries require perception and reuse existing samples. The active cache holds one latest frame and a short change summary for up to `min(max_players, 64)` players. Each frame indexes at most 2,048 block positions. The default TTL is 60 s. Queries check player, world, view, access and invalidations. Comparisons require both sampling times within the TTL.
+
 ## Choosing an observation
 
 | Player question | Tool | Scope |
@@ -37,13 +67,23 @@ flowchart LR
 | Output | Content |
 |---|---|
 | `color.png` | Real textures, model UVs, approximate biome tint and face lighting |
+| `clean.png` | Color with no badges or boxes |
+| `spatial.png` | Color-coded distance, contours and labels |
 | `depth.png` | Ray distance in greyscale: near is bright |
 | `labels.png` | Material category colours |
 | `metadata.json` | Camera, per-pixel distance and object IDs, validity masks, entity and local-space results |
 
 With `save_images` on, only the latest set per player is kept in `captures/<UUID>/`, never served over HTTP.
 
-**Rendering details**: blockstate variants / multipart, model parents and texture references; face UV rotation, model rotation and uvlock; stairs, slabs, log axes and furnace facing use their own models; grass and leaves read colour maps; animated textures use the first frame. Missing models show a magenta checkerboard, grey checkerboard marks inaccessible data, and blue means no hit within range (not proof of sky).
+**Rendering details**: blockstate variants / multipart, model parents and texture references; face UV rotation, model rotation and uvlock; stairs, slabs, log axes and furnace facing use their own models; grass and leaves read colour maps; animated textures use the first frame. Missing models use flagged map colors, grey checkerboard marks inaccessible data, and blue means no hit within range (not proof of sky).
+
+Normal and zoom sample color through up to two layers of ordinary or stained glass, their panes or water. Tinted glass blocks further sampling. Unsent and unloaded chunks provide no backing colors. Set `transparent_layers: 0` to disable. Text models default to quick geometry without PNG encoding or storage. When `textures.fallback` is enabled, unavailable packs yield a marked map-color fallback. Under load new requests cap at 1,024 rays and skip extra layers. Resolution scales down for the ray quota and timeout. Cell and time limits can still interrupt a capture.
+
+### Offline viewer
+
+Download [vision-viewer.html](../../vision-viewer.html) and open the file locally in a browser. The interface is in Chinese. Select `metadata.json` and one or more matching PNGs from `captures/<UUID>/`. Switch layers, hover to inspect block type, region and distance, or click two hits to estimate the straight-line distance between their sampled surfaces.
+
+Metadata from 3.5.0 carries a SHA-256 digest for each PNG. The viewer rejects mismatched images. Older files have no such digest. All files are processed locally. Keep metadata private because it contains coordinates and player information.
 
 ### Official textures
 
@@ -80,9 +120,8 @@ Copies the real collision boxes of the **7×7×7** cells around the player and r
 
 ## 🐺 Entity observation
 
-UUID, type, position, bounding box, item counts and a mob's current target are copied on the main thread, only within a limited radius, in sent and loaded chunks, honouring `player.canSee`. The same camera projection with 3×3 rays per box is compared against block depth, giving `VISIBLE_SAMPLES`, `OCCLUDED_SAMPLES`, `OUTSIDE_FOV` or `UNKNOWN_SAMPLES`. Visible entities get a yellow `E<ID>` box (entity textures are not rendered).
+UUID, type, position, bounding box, item counts and a mob's current target are copied on the main thread, only within a limited radius, in sent and loaded chunks, honouring `player.canSee`. The same camera projection with 3×3 rays per box is compared against block depth, giving `VISIBLE_SAMPLES`, `OCCLUDED_SAMPLES`, `OUTSIDE_FOV` or `UNKNOWN_SAMPLES`. Invisible and untracked entities are skipped. Visible entities get a yellow `E<ID>` box, or coral when targeting the player. Entity textures are omitted.
 
-![Object IDs and entity boxes in a synthetic scene, not a server screenshot](../../perception-preview.png)
 
 ## ⏱️ Continuous observation and invalidation
 
@@ -125,7 +164,7 @@ Scheduling budgets (2 ms, 256 rays, 8192 cells per tick) are covered in [Perform
 
 ## 🚧 Limits
 
-This reconstructs server-side block collision and resource-pack textures. **It is not a client screenshot**: no entity models, special renderers such as chests, shaders, HUD or held items; glass and water detect only the first layer; OptiFine / CTM are unsupported. The server also can't know the client's real FOV, aspect ratio or client-side fake blocks.
+This reconstructs server-side block collision and resource-pack textures. **It is not a client screenshot**: no entity models, special renderers such as chests, shaders, HUD or held items; glass and water colors use bounded estimates while block IDs and depth use the first layer; OptiFine / CTM are unsupported. The server also can't know the client's real FOV, aspect ratio or client-side fake blocks.
 
 <!-- nav:bottom -->
 ---

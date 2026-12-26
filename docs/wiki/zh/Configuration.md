@@ -10,7 +10,7 @@
 
 配置文件位于 `plugins/PandaGPT/config.yml`（当前版本 `config_version: 3`）。修改后执行 `/pandaadmin reload`：插件会**先完整校验并构建新的模块**，全部成功后才替换正在运行的服务；任何错误都会保留旧服务，并在聊天与控制台说明原因。
 
-> PandaGPT 3.4.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
+> PandaGPT 3.5.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
 
 ## 目录
 
@@ -140,6 +140,10 @@ panda:
 | `panda.vision.movement_tolerance` | 0.35 | 采样期间允许的移动（格） |
 | `panda.vision.angle_tolerance` | 3 | 采样期间允许的转头（度） |
 | `panda.vision.max_debug_particles` | 64 | 调试粒子上限 |
+| `panda.vision.quick_cooldown_seconds` | 2 | 快速镜头与本地扫视共用，1–3600 秒，独立于常规和变焦冷却 |
+| `panda.vision.zoom` | 3 | 变焦倍率 1.5–5。缩窄视野并收紧转头容差，最远距离保持不变 |
+| `panda.vision.transparent_layers` | 2 | 颜色采样可穿过的玻璃或水层数，0–3。准星、文字、快速和高负载模式不穿透 |
+| `panda.vision.textures.fallback` | `true` | 资源包缺失或读取失败时使用地图色。关闭后加载包失败会中止纹理图片请求 |
 | `panda.vision.save_images` | `true` | 保存最新一组图片到 `captures/<UUID>/` |
 | `panda.vision.textures.enabled` | `true` | 使用真实纹理；关闭后使用地图色 |
 | `panda.vision.textures.auto_download` | `true` | 自动从 Mojang 官方下载 `vanilla-<版本>.zip` |

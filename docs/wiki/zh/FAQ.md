@@ -38,6 +38,7 @@
 <details>
 <summary><b>视觉提示“纹理资源尚未就绪”？</b></summary>
 
+3.5.0 默认允许地图色回退，关闭 `panda.vision.textures.fallback` 才会要求图片加载资源包。`panda 扫视` 和文字模式无需纹理。
 插件正在后台下载官方纹理（查看控制台），或下载失败。常见原因是服务器无法访问 Mojang：可以配置 `panda.proxy`，或在其他机器上让插件下载一次后复制 `assets/vanilla-26.3.zip`。见 [安装与升级](Installation.md#textures)。
 
 </details>

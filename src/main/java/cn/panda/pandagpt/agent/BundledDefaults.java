@@ -10,21 +10,24 @@ import java.util.*;
 public final class BundledDefaults {
     private BundledDefaults() {}
 
-    private static final Map<String, String> OLD = old();
+    private static final Map<String, Set<String>> OLD = old();
 
-    private static Map<String, String> old() {
-        Map<String, String> defaults = new HashMap<>();
-        try (var input = BundledDefaults.class.getResourceAsStream("/defaults-3.2.0.txt")) {
-            if (input != null)
-                for (var line : new String(input.readAllBytes(), StandardCharsets.UTF_8)
-                        .lines()
-                        .toList()) {
-                    String[] fields = line.split(" ", 2);
-                    if (fields.length == 2) defaults.put(fields[1], fields[0]);
-                }
-        } catch (IOException ignored) {
-            /* Missing index: preserve all server overrides. */
-        }
+    private static Map<String, Set<String>> old() {
+        Map<String, Set<String>> defaults = new HashMap<>();
+        for (var file : List.of("/defaults-3.2.0.txt", "/defaults-3.4.0.txt"))
+            try (var input = BundledDefaults.class.getResourceAsStream(file)) {
+                if (input != null)
+                    for (var line : new String(input.readAllBytes(), StandardCharsets.UTF_8)
+                            .lines()
+                            .toList()) {
+                        String[] fields = line.split(" ", 2);
+                        if (fields.length == 2)
+                            defaults.computeIfAbsent(fields[1], ignored -> new HashSet<>())
+                                    .add(fields[0]);
+                    }
+            } catch (IOException ignored) {
+                /* Missing index: preserve all server overrides. */
+            }
         return Map.copyOf(defaults);
     }
 
@@ -33,7 +36,7 @@ public final class BundledDefaults {
         try {
             var bytes = text.replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);
             return OLD.get(path)
-                    .equals(HexFormat.of()
+                    .contains(HexFormat.of()
                             .formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

@@ -82,10 +82,15 @@ public final class SpatialSurvey {
     }
 
     public void step() {
+        step(sent);
+    }
+
+    public void step(Set<Long> currentlySent) {
         if (done()) return;
         int i = index++, x = cx - 3 + i % 7, z = cz - 3 + i / 7 % 7, y = cy - 4 + i / 49;
         SceneObjects.Pos pos = new SceneObjects.Pos(x, y, z);
         if (!sent.contains(BlockRaycaster.chunkKey(x >> 4, z >> 4))
+                || !currentlySent.contains(BlockRaycaster.chunkKey(x >> 4, z >> 4))
                 || !world.isChunkLoaded(x >> 4, z >> 4)
                 || y < world.getMinHeight()
                 || y >= world.getMaxHeight()) {

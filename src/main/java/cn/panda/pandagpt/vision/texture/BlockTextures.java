@@ -40,6 +40,7 @@ public final class BlockTextures implements AutoCloseable {
 
     private final Map<String, State> states = boundedCache(4096);
     private final Map<Selection, List<Variant>> selections = boundedCache(8192);
+    private final Map<String, ResourcePack.Sprite> sprites = boundedCache(4096);
     private final ResourcePack resources;
     private final Map<String, Model> models = new HashMap<>();
     private final Map<Variant, List<Quad>> geometry = new HashMap<>();
@@ -52,6 +53,16 @@ public final class BlockTextures implements AutoCloseable {
         return resources.names();
     }
 
+    // 只缓存通过资源包路径校验的引用（含缺失项），不复制 PNG 像素。异常不会写入缓存。
+    private ResourcePack.Sprite sprite(String name) throws IOException {
+        var sprite = sprites.get(name);
+        if (sprite == null && !sprites.containsKey(name)) {
+            sprite = resources.sprite(name);
+            sprites.put(name, sprite);
+        }
+        return sprite;
+    }
+
     public Pixel sample(RaySample hit) throws IOException {
         State state = states.computeIfAbsent(hit.blockData(), BlockTextures::state);
         Vec3 point = new Vec3(
@@ -61,7 +72,7 @@ public final class BlockTextures implements AutoCloseable {
         if (state.id.equals("minecraft:water") || state.id.equals("minecraft:lava")) {
             String texture =
                     state.id.equals("minecraft:water") ? "minecraft:block/water_still" : "minecraft:block/lava_still";
-            ResourcePack.Sprite sprite = resources.sprite(texture);
+            ResourcePack.Sprite sprite = sprite(texture);
             if (sprite == null) return new Pixel(0, false);
             double[] uv = canonical(hit.face().toLowerCase(Locale.ROOT), point);
             int argb = sprite.sample(uv[0], uv[1]);
@@ -69,32 +80,28 @@ public final class BlockTextures implements AutoCloseable {
                 argb = multiply(argb, waterTint(hit.tint().biome()));
             return new Pixel(argb, true);
         }
-        JsonObject blockstate = resources.json(ResourcePack.asset(state.id, "blockstates", ".json"));
-        if (blockstate == null) return new Pixel(0, false);
         Selection selection = new Selection(hit.blockData(), hit.blockX(), hit.blockY(), hit.blockZ());
         List<Variant> variants = selections.get(selection);
         if (variants == null) {
-            variants = List.copyOf(variants(blockstate, state.properties, hit));
+            JsonObject blockstate = resources.json(ResourcePack.asset(state.id, "blockstates", ".json"));
+            variants = blockstate == null ? List.of() : List.copyOf(variants(blockstate, state.properties, hit));
             selections.put(selection, variants);
         }
         int argb = 0;
         boolean resolved = false;
         for (Variant variant : variants) {
-            Model model = model(variant.model, new HashSet<>());
-            if (model == null) continue;
             List<Quad> faces = geometry.get(variant);
             if (faces == null) {
                 if (geometry.size() >= 8192) throw new IOException("Geometry cache budget exceeded");
-                faces = quads(model, variant);
+                Model model = model(variant.model, new HashSet<>());
+                faces = model == null ? List.of() : quads(model, variant);
                 geometry.put(variant, faces);
             }
             // 共面的面（例如草方块侧面与着色覆盖层）按模型顺序叠加。
             for (Quad quad : faces) {
                 double[] fractions = projection(quad, point);
                 if (fractions == null) continue;
-                String texture = reference(quad.texture, model.textures);
-                if (texture == null) continue;
-                ResourcePack.Sprite sprite = resources.sprite(texture);
+                ResourcePack.Sprite sprite = sprite(quad.texture);
                 if (sprite == null) continue;
                 double u = fractions[0], v = fractions[1];
                 double ru = u, rv = v;
@@ -150,10 +157,22 @@ public final class BlockTextures implements AutoCloseable {
                 }
             }
         }
-        if (json.has("textures"))
-            json.getAsJsonObject("textures")
-                    .entrySet()
-                    .forEach(e -> textures.put(e.getKey(), e.getValue().getAsString()));
+        if (json.has("textures")) {
+            // 26.3 玻璃、红石粉等纹理槽也可使用对象。force_translucent 不赋予射线穿透权限。
+            for (var entry : json.getAsJsonObject("textures").entrySet()) {
+                JsonElement slot = entry.getValue();
+                if (slot.isJsonObject()) slot = slot.getAsJsonObject().get("sprite");
+                if (slot != null
+                        && slot.isJsonPrimitive()
+                        && slot.getAsJsonPrimitive().isString()
+                        && !slot.getAsString().isBlank()) {
+                    textures.put(entry.getKey(), slot.getAsString());
+                } else {
+                    // 不使用父模型同名纹理替代无法解析的子模型声明。
+                    textures.remove(entry.getKey());
+                }
+            }
+        }
         if (json.has("elements")) {
             elements.clear();
             JsonArray array = json.getAsJsonArray("elements");
@@ -286,6 +305,8 @@ public final class BlockTextures implements AutoCloseable {
                 double[] uv = data.has("uv") ? numbers(data.getAsJsonArray("uv"), 4) : defaultUv(face, from, to);
                 int rotation = integer(data, "rotation", 0);
                 if (!Set.of(0, 90, 180, 270).contains(rotation)) throw new IOException("Unsupported face UV rotation");
+                String texture = reference(data.get("texture").getAsString(), model.textures);
+                if (texture == null) continue;
                 result.add(new Quad(
                         vertices[0],
                         vertices[1],
@@ -293,7 +314,7 @@ public final class BlockTextures implements AutoCloseable {
                         face,
                         uv,
                         rotation,
-                        data.get("texture").getAsString(),
+                        texture,
                         integer(data, "tintindex", -1),
                         variant));
             }
@@ -408,7 +429,7 @@ public final class BlockTextures implements AutoCloseable {
         if (id.contains("spruce")) return 0x619961;
         if (id.contains("birch")) return 0x80A755;
         String colorMap = id.contains("leaves") || id.contains("vine") ? "foliage" : "grass";
-        ResourcePack.Sprite sprite = resources.sprite("minecraft:colormap/" + colorMap);
+        ResourcePack.Sprite sprite = sprite("minecraft:colormap/" + colorMap);
         if (sprite == null) return hit.rgb();
         double temperature = Math.clamp(hit.tint().temperature(), 0, 1),
                 humidity = Math.clamp(hit.tint().humidity(), 0, 1) * temperature;
@@ -486,6 +507,7 @@ public final class BlockTextures implements AutoCloseable {
         geometry.clear();
         states.clear();
         selections.clear();
+        sprites.clear();
         resources.close();
     }
 }

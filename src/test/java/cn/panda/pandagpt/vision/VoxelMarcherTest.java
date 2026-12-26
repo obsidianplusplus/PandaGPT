@@ -52,6 +52,17 @@ class VoxelMarcherTest {
     }
 
     @Test
+    void almostSimultaneousBoundariesStillCheckTheInterveningChunk() {
+        List<String> cells = new ArrayList<>();
+        VoxelMarcher.walk(
+                new Camera.Vec3(15.5, 64.5, 15.5), new Camera.Vec3(1 + 1e-10, 0, 1), 2, (x, y, z, entry, exit) -> {
+                    cells.add(x + "," + z);
+                    return x < 16 || z >= 16;
+                });
+        assertEquals(List.of("15,15", "16,15"), cells);
+    }
+
+    @Test
     void inaccessibleCellStopsTraversalInsteadOfInventingDataBehindIt() {
         int[] reads = {0};
         VoxelMarcher.walk(new Camera.Vec3(15.5, 64.5, .5), new Camera.Vec3(1, 0, 0), 96, (x, y, z, entry, exit) -> {

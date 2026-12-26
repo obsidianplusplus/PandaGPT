@@ -10,7 +10,7 @@
 
 The configuration lives in `plugins/PandaGPT/config.yml` (currently `config_version: 3`). After editing, run `/pandaadmin reload`: the plugin **fully validates and builds the new modules first** and swaps them in only when everything succeeds; on any error the running service is kept and the reason is shown in chat and the console.
 
-> PandaGPT 3.4.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
+> PandaGPT 3.5.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
 
 ## Contents
 
@@ -140,6 +140,10 @@ See [Game Memory & Distillation](Game-Memory.md).
 | `panda.vision.movement_tolerance` | 0.35 | Allowed movement during capture (blocks) |
 | `panda.vision.angle_tolerance` | 3 | Allowed head turn during capture (degrees) |
 | `panda.vision.max_debug_particles` | 64 | Debug particle cap |
+| `panda.vision.quick_cooldown_seconds` | 2 | Quick lens and local scan share this 1–3600 s cooldown, separate from normal and zoom |
+| `panda.vision.zoom` | 3 | Magnification 1.5–5. Narrows the FOV and angle tolerance at the same range |
+| `panda.vision.transparent_layers` | 2 | Glass or water layers to sample for color, 0–3. Off for crosshair, text-only, quick or high-load observations |
+| `panda.vision.textures.fallback` | `true` | Use map colors when a pack is unavailable. Disable to require pack loading for textured images |
 | `panda.vision.save_images` | `true` | Save the latest images to `captures/<UUID>/` |
 | `panda.vision.textures.enabled` | `true` | Use real textures; off uses map colours |
 | `panda.vision.textures.auto_download` | `true` | Download `vanilla-<version>.zip` from Mojang automatically |

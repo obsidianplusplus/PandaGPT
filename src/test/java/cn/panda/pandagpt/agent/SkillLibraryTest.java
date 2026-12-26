@@ -28,6 +28,7 @@ class SkillLibraryTest {
                 .register(GoalTools.create(plugin))
                 .register(WorldTools.create(plugin))
                 .register(VisionTools.create(plugin))
+                .register(SceneTools.create(plugin))
                 .register(CommandTools.create(plugin))
                 .register(BuildTools.create(plugin))
                 .register(NavigationTools.create(plugin))

@@ -166,6 +166,11 @@ class OfficialAssetsTest {
                     annotatedMetadata.getAsJsonArray("scene_object_id_pixels").size());
             assertTrue(annotatedMetadata.getAsJsonArray("scene_objects").size() > 4);
             Files.write(Path.of("target/perception-preview.png"), annotated.colorPng());
+            Files.write(Path.of("target/spatial-preview.png"), annotated.spatialPng());
+            assertArrayEquals(
+                    annotated.cleanPng(),
+                    SceneRenderer.render(frame, textures, observation, SceneRenderer.View.CLEAN)
+                            .cleanPng());
         }
     }
 

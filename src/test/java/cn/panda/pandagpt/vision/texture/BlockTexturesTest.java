@@ -14,7 +14,7 @@ class BlockTexturesTest {
     Path folder;
 
     @Test
-    void rendererMarksMissingTexturesAndTransparentTexelsWithoutFlatColorFallback() throws Exception {
+    void rendererDistinguishesMapColorFallbackFromTransparentTexels() throws Exception {
         TextureFixtures.cube(folder);
         TextureFixtures.texture(folder, "block/test", 0x80ffffff);
         Camera camera = new Camera(new Camera.Vec3(0, 0, 0), 0, 0, 3, 1, 70);
@@ -38,6 +38,55 @@ class BlockTexturesTest {
             assertEquals("[128,0,0]", metadata.get("texture_alpha").toString());
             assertEquals(1, metadata.get("missing_texture_pixels").getAsInt());
             assertEquals(1, metadata.get("partial_alpha_pixels").getAsInt());
+        }
+    }
+
+    @Test
+    void spriteSlotsSupportAliasesAndRejectInvalidOverridesWithoutLosingValidPixels() throws Exception {
+        TextureFixtures.cube(folder);
+        TextureFixtures.json(folder, "blockstates/good", """
+                {"variants":{"":{"model":"block/good"}}}
+                """);
+        TextureFixtures.json(folder, "models/block/good", """
+                {"parent":"block/test","textures":{"alias":{"force_translucent":true,"sprite":"block/test"}}}
+                """);
+        TextureFixtures.json(folder, "blockstates/missing", """
+                {"variants":{"":{"model":"block/missing"}}}
+                """);
+        TextureFixtures.json(folder, "models/block/missing", """
+                {"parent":"block/good","textures":{"alias":{"force_translucent":true}}}
+                """);
+        TextureFixtures.json(folder, "blockstates/invalid", """
+                {"variants":{"":{"model":"block/invalid"}}}
+                """);
+        TextureFixtures.json(folder, "models/block/invalid", """
+                {"parent":"block/good","textures":{"alias":{"sprite":"minecraft:../../private"}}}
+                """);
+        TextureFixtures.json(folder, "blockstates/broken", """
+                {"variants":{"":{"model":{}}}}
+                """);
+        var valid = TextureFixtures.hit("minecraft:good", "UP", .5, 1, .5);
+        var missing = TextureFixtures.hit("minecraft:missing", "UP", .5, 1, .5);
+        var invalid = TextureFixtures.hit("minecraft:invalid", "UP", .5, 1, .5);
+        var broken = TextureFixtures.hit("minecraft:broken", "UP", .5, 1, .5);
+        var camera = new Camera(new Camera.Vec3(0, 0, 0), 0, 0, 5, 1, 70);
+        try (var textures = new BlockTextures(new ResourcePack(List.of(folder), 8))) {
+            assertEquals(0xff080855, textures.sample(valid).argb());
+            assertFalse(textures.sample(missing).resolved());
+            assertThrows(java.io.IOException.class, () -> textures.sample(invalid));
+            var frame = new SceneRenderer.Frame(
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    "test",
+                    camera,
+                    8,
+                    0,
+                    1,
+                    List.of(valid, missing, invalid, broken, valid));
+            var rendered = SceneRenderer.render(frame, textures);
+            var data = JsonParser.parseString(rendered.metadata()).getAsJsonObject();
+            assertEquals("[1,2,2,2,1]", data.get("texture_mask").toString());
+            assertFalse(rendered.metadata().contains("private"));
         }
     }
 

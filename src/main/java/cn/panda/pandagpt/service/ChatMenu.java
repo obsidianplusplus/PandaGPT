@@ -47,7 +47,7 @@ final class ChatMenu {
         }
     }
 
-    private static Component option(String title, String input, boolean active) {
+    static Component option(String title, String input, boolean active) {
         return Component.text("[" + title + "] ", active ? NamedTextColor.GREEN : NamedTextColor.AQUA)
                 .clickEvent(ClickEvent.suggestCommand(input));
     }
@@ -97,6 +97,7 @@ final class ChatMenu {
             String example = Lang.text(p, "menu." + tool);
             p.sendMessage(option(example, trigger + " " + example, false));
         }
+        if (available.contains("look")) p.sendMessage(option(Lang.text(p, "sweep.menu"), trigger + " vision", false));
         p.sendMessage(option(Lang.text(p, "menu.models"), trigger + " models", false)
                 .append(option(Lang.text(p, "menu.styles"), trigger + " style", false)));
     }

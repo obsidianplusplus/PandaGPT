@@ -25,6 +25,6 @@ jobs:
         with:
           name: PandaGPT-Paper-26.3
           path: |
-            target/PandaGPT-3.4.0.jar
+            target/PandaGPT-3.5.0.jar
             target/performance-results.json
           if-no-files-found: error

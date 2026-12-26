@@ -24,7 +24,11 @@ public record VisionSettings(
         List<String> texturePacks,
         boolean autoDownload,
         int textureCacheMiB,
-        int cellsPerTick) {
+        int cellsPerTick,
+        int transparentLayers,
+        boolean textureFallback,
+        double zoom,
+        long quickCooldownMillis) {
 
     public static VisionSettings load(FileConfiguration c) {
         int width = number(c, "width", 160, 16, 320);
@@ -48,7 +52,11 @@ public record VisionSettings(
                 packs(c),
                 c.getBoolean("panda.vision.textures.auto_download", true),
                 number(c, "textures.cache_mib", 64, 8, 256),
-                number(c, "cells_per_tick", 8192, 64, 32768));
+                number(c, "cells_per_tick", 8192, 64, 32768),
+                number(c, "transparent_layers", 2, 0, 3),
+                c.getBoolean("panda.vision.textures.fallback", true),
+                decimal(c, "zoom", 3, 1.5, 5),
+                number(c, "quick_cooldown_seconds", 2, 1, 3600) * 1000L);
     }
 
     private static List<String> packs(FileConfiguration c) {

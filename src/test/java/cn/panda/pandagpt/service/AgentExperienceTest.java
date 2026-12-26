@@ -14,7 +14,9 @@ import cn.panda.pandagpt.features.FeatureService;
 import cn.panda.pandagpt.listeners.ChatListener;
 import cn.panda.pandagpt.perception.*;
 import cn.panda.pandagpt.util.PandaLogger;
+import cn.panda.pandagpt.vision.RaySample;
 import cn.panda.pandagpt.vision.VisionController;
+import cn.panda.pandagpt.vision.VisionRequest;
 import com.google.gson.*;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.io.IOException;
@@ -109,6 +111,7 @@ class AgentExperienceTest {
                 .register(GoalTools.create(plugin))
                 .register(WorldTools.create(plugin))
                 .register(VisionTools.create(plugin))
+                .register(SceneTools.create(plugin))
                 .register(CommandTools.create(plugin))
                 .register(BuildTools.create(plugin))
                 .register(NavigationTools.create(plugin))
@@ -597,6 +600,71 @@ class AgentExperienceTest {
         config.set("panda.model_selection.player_choices", List.of("fast"));
         var catalog = cn.panda.pandagpt.config.ModelCatalog.load(config, settings);
         service.installModels(catalog, profile -> alternative);
+    }
+
+    @Test
+    void localScanIsPermissionedPrivateInteractiveAndNeverCallsTheProvider() throws Exception {
+        start(request -> new AiResponse("unexpected model call"), false);
+        var vision = plugin.vision();
+        ask("扫视");
+        verify(vision, never()).scan(any());
+        when(p.hasPermission("pandagpt.vision")).thenReturn(true);
+        ask("视觉");
+        assertTrue(said().contains("放大准星"), said());
+        var points = new ArrayList<>(Collections.nCopies(75, RaySample.empty(RaySample.Kind.UNSENT_OR_UNLOADED)));
+        points.set(
+                0,
+                new RaySample(
+                        RaySample.Kind.HIT,
+                        3,
+                        "STONE",
+                        "minecraft:stone",
+                        "UP",
+                        0,
+                        15,
+                        new cn.panda.pandagpt.vision.Camera.Vec3(1, 64, 5),
+                        1,
+                        64,
+                        5));
+        when(vision.scan(p)).thenReturn(CompletableFuture.completedFuture(new VisionController.Scan(points, null)));
+        ask("scan");
+        verify(vision).scan(p);
+        var out = ArgumentCaptor.forClass(Component.class);
+        verify(p, atLeastOnce()).sendMessage(out.capture());
+        var grid = out.getAllValues().getLast();
+        assertEquals(
+                75, grid.children().stream().filter(c -> c.hoverEvent() != null).count());
+        assertTrue(grid.children().stream().noneMatch(c -> c.clickEvent() != null));
+        assertTrue(grid.toString().contains("XYZ  1  64  5"));
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
+    void textProfileNeverRequestsPngAndLookUnlocksSceneFollowups() throws Exception {
+        start(r -> new AiResponse("unexpected"), false);
+        when(p.hasPermission("pandagpt.vision")).thenReturn(true);
+        when(p.hasPermission("pandagpt.models")).thenReturn(true);
+        var seen = new CopyOnWriteArrayList<AiRequest>();
+        addChoice(r -> {
+            seen.add(r);
+            return seen.size() == 1
+                    ? call("look", "{\"lens\":\"zoom\",\"view\":\"clean\"}")
+                    : new AiResponse("sampled");
+        });
+        when(plugin.vision().look(eq(p), eq(false), any(VisionRequest.class)))
+                .thenReturn(
+                        CompletableFuture.completedFuture(new VisionController.Capture("sampled", null, null, false)));
+        ask("切换模型 fast");
+        ask("放大准星附近的画面");
+        var request = ArgumentCaptor.forClass(VisionRequest.class);
+        verify(plugin.vision()).look(eq(p), eq(false), request.capture());
+        assertFalse(request.getValue().image());
+        assertEquals(VisionRequest.Lens.ZOOM, request.getValue().lens());
+        assertEquals(2, seen.size());
+        assertTrue(seen.getLast().messages().stream().noneMatch(m -> m.image() != null));
+        assertTrue(seen.getLast().tools().stream()
+                .anyMatch(d -> d.get("name").getAsString().equals("compare_scene")));
+        assertTrue(requests.isEmpty());
     }
 
     @Test

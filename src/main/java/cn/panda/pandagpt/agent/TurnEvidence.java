@@ -27,6 +27,10 @@ public final class TurnEvidence {
             "craftable_now",
             "inspect_target",
             "focus_object",
+            "search_scene",
+            "inspect_pixel",
+            "measure_scene",
+            "compare_scene",
             "nearby_entities",
             "villager_trades",
             "list_reminders",
@@ -181,7 +185,15 @@ public final class TurnEvidence {
                     "gathering_budget",
                     "inspect_item"),
             claim("我.{0,6}(?:还有多少钱|有多少钱|余额|存款)|my balance", "economy_balance"),
-            claim("左边那个|右边那个|我面前|我眼前|我的准星|what am i looking at", "look", "inspect_target", "focus_object"),
+            claim(
+                    "左边那个|右边那个|我面前|我眼前|我的准星|我视野里|画面左|画面右|what am i looking at",
+                    "look",
+                    "inspect_target",
+                    "focus_object",
+                    "inspect_pixel",
+                    "search_scene",
+                    "measure_scene",
+                    "compare_scene"),
             claim("我.{0,6}(?:有哪些|还有什么|有几个)提醒|my reminders", "list_reminders"));
 
     public boolean missingRead(String question, Set<String> available) {

@@ -54,12 +54,16 @@ panda:
     max_concurrent_captures: 2
     timeout_ticks: 200
     cooldown_seconds: 10
+    quick_cooldown_seconds: 2 # 快速扫视独立冷却（1–3600 秒），与玩家本地扫视共享。
+    zoom: 3 # 对准当前准星缩窄视场，按新方向重新投射射线，1.5–5 倍。
+    transparent_layers: 2 # 标准和变焦镜头最多穿过几层普通玻璃、彩色玻璃或水，0–3，0 关闭。
     movement_tolerance: 0.35
     angle_tolerance: 3
     max_debug_particles: 64
-    save_images: true # 每个 UUID 只保留最新一组文件，位于 captures/<UUID>/；不提供公开 HTTP 访问。
+    save_images: true # 图片模式按 UUID 保存最后一组文件至 captures/<UUID>/。纯文字、扫视指令与环境观察不写图片。
     textures:
-      enabled: true # 使用真实 PNG 纹理；模型缺失时不会静默改用地图色。
+      enabled: true # 使用资源包 PNG，单个模型缺失时用地图色并在报告中标出。
+      fallback: true # 整个资源包未就绪或读取失败时允许地图色回退。设为 false 可要求图片必须加载资源包。
       auto_download: true # 缺少 vanilla-<版本>.zip 时，插件自动从 Mojang 官方下载客户端、校验 SHA-1 并只提取渲染资源。
       packs:
         - 'assets/vanilla-26.3.zip' # 相对于 plugins/PandaGPT；支持文件夹、ZIP 或客户端 JAR。

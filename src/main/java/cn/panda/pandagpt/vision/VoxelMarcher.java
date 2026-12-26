@@ -46,15 +46,17 @@ public final class VoxelMarcher {
                     done = true;
                     break;
                 }
-                if (Math.abs(tx - next) < 1e-9) {
+                // 只容忍累计加法的舍入误差；固定绝对误差会跳过短暂穿过的区块或遮挡物。
+                double tolerance = Math.ulp(next) * (steps + 1);
+                if (tx - next <= tolerance) {
                     x += sx;
                     tx += dx;
                 }
-                if (Math.abs(ty - next) < 1e-9) {
+                if (ty - next <= tolerance) {
                     y += sy;
                     ty += dy;
                 }
-                if (Math.abs(tz - next) < 1e-9) {
+                if (tz - next <= tolerance) {
                     z += sz;
                     tz += dz;
                 }

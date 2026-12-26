@@ -51,6 +51,10 @@ public final class SceneObjects {
             return objectPixels.clone();
         }
 
+        int regionAt(int index) {
+            return objectPixels[index];
+        }
+
         public Surface get(int id) {
             return objects.stream().filter(o -> o.id == id).findFirst().orElse(null);
         }

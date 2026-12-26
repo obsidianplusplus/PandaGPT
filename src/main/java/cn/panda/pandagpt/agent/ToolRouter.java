@@ -174,6 +174,12 @@ public final class ToolRouter {
         return null;
     }
 
+    // Once a scene exists the model can work with it directly, without an extra discovery request.
+    void openScene() {
+        for (String name : List.of("search_scene", "inspect_pixel", "measure_scene", "compare_scene", "focus_object"))
+            if (allowed.containsKey(name)) selected.add(name);
+    }
+
     private static String argument(JsonObject args, String field) {
         return args.has(field)
                         && args.get(field).isJsonPrimitive()
@@ -284,6 +290,12 @@ public final class ToolRouter {
             new Hint(
                     "look focus_object recall_surroundings inspect_target",
                     "这个 這個 那个 左边 右边 前面 眼前 面前 指着 准星 朝着 看看 哪里亮 looking pointing facing left right crosshair 見て 前の 시야 mira regarde"),
+            new Hint(
+                    "look search_scene",
+                    "画面 屏幕 眼前 视野 视线 视角 视觉 放大 拉近 远处 景深 看得见 扫视 掃視 掃描 視野 鏡頭 畫面 zoom visible lens view visión vue 視界 시야"),
+            new Hint("look inspect_pixel search_scene", "左上 右上 左下 右下 中间 正中 像素 角落 pixel corner middle"),
+            new Hint("look measure_scene search_scene", "相距 相隔 隔了几格 之间多远 中间隔 距离多远 测距 量一下 apart separation measure"),
+            new Hint("look compare_scene", "前后对比 对比一下 上一帧 刚才相比 刚才比 哪变 哪些变化 哪儿变 有什么变化 畫面變 changed compare changes"),
             new Hint("remember_place", "那个箱子 这个方块 标记方块 這個方塊"),
             new Hint("inspect_target", "指着 准星 指向 瞄着 瞄准 crosshair pointing"),
             new Hint("look focus_object", "左边 右边 左邊 右邊 四周 之间 左侧 右侧 旁边 哪个 left right between scene"),

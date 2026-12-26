@@ -98,10 +98,11 @@ class VisionControllerTest {
     }
 
     @Test
-    void defaultTextureModeRefusesCaptureWhenAssetsAreMissing() {
+    void strictTextureModeRefusesCaptureWhenAssetsAreMissing() {
         Fixture f = fixture();
         var config = TestSupport.config();
         config.set("panda.vision.textures.enabled", true);
+        config.set("panda.vision.textures.fallback", false);
         var settings = Settings.load(config);
         try (var vision = new VisionController(f.plugin, settings.vision(), folder)) {
             var refused = vision.look(f.player, false);
@@ -250,6 +251,99 @@ class VisionControllerTest {
         }
     }
 
+    private void finish(Fixture f, VisionController vision) throws Exception {
+        var scheduler = mock(BukkitScheduler.class);
+        when(f.plugin.getServer().getScheduler()).thenReturn(scheduler);
+        BlockingQueue<Runnable> callbacks = new LinkedBlockingQueue<>();
+        when(scheduler.runTask(eq(f.plugin), any(Runnable.class))).thenAnswer(invocation -> {
+            callbacks.add(invocation.getArgument(1));
+            return mock(BukkitTask.class);
+        });
+        for (int i = 0; i < 120 && callbacks.isEmpty(); i++)
+            vision.tick(new cn.panda.pandagpt.performance.TickBudget(1_000_000_000, 8192, true));
+        Runnable done = callbacks.poll(5, TimeUnit.SECONDS);
+        assertNotNull(done);
+        done.run();
+    }
+
+    @Test
+    void quickScanProvidesPrivateBoundedGridAndLeavesTheFullLensAvailable() throws Exception {
+        Fixture f = fixture();
+        when(f.player.getLocation()).thenReturn(new Location(f.world, .5, 64, .5));
+        var perception = mock(cn.panda.pandagpt.perception.PerceptionController.class);
+        try (var vision = new VisionController(f.plugin, f.settings.vision(), folder)) {
+            vision.attach(perception, f.settings.perception());
+            var scan = vision.scan(f.player);
+            finish(f, vision);
+            assertEquals(75, scan.get().points().size());
+            assertTrue(scan.get().points().stream().allMatch(p -> p.kind() == RaySample.Kind.UNSENT_OR_UNLOADED));
+            assertEquals(48, scan.get().observation().range());
+            verify(perception).acceptScan(f.player, scan.get().observation());
+            verify(perception, never()).accept(any(), any());
+            verify(perception, never()).accept(any(), any(), anyBoolean());
+            assertFalse(java.nio.file.Files.exists(folder.resolve("captures")));
+            assertTrue(vision.scan(f.player).isCompletedExceptionally());
+            assertFalse(vision.look(f.player, false).isDone());
+        }
+    }
+
+    @Test
+    void geometryWorksWithoutTexturesAndRecordsNoImagesEvenWithSaveEnabled() throws Exception {
+        Fixture f = fixture();
+        var config = TestSupport.config();
+        config.set("panda.vision.textures.fallback", false);
+        config.set("panda.vision.textures.enabled", true);
+        config.set("panda.vision.save_images", true);
+        var settings = Settings.load(config);
+        when(f.player.getLocation()).thenReturn(new Location(f.world, .5, 64, .5));
+        var perception = mock(cn.panda.pandagpt.perception.PerceptionController.class);
+        try (var vision = new VisionController(f.plugin, settings.vision(), folder)) {
+            vision.attach(perception, settings.perception());
+            var capture = vision.look(f.player, false, VisionRequest.scan());
+            finish(f, vision);
+            assertNull(capture.get().image());
+            assertFalse(capture.get().saved());
+            assertTrue(capture.get().summary().contains("samples=64x36"));
+            assertTrue(capture.get().summary().contains("unavailable=2304"));
+            assertTrue(capture.get().summary().contains("Text-only"));
+            verify(perception).accept(f.player, capture.get().observation(), true);
+            assertFalse(java.nio.file.Files.exists(folder.resolve("captures")));
+        }
+    }
+
+    @Test
+    void missingPackFallsBackAndOnlyTheRequestedViewIsEncodedWithoutArchives() throws Exception {
+        Fixture f = fixture();
+        var config = TestSupport.config();
+        config.set("panda.vision.width", 32);
+        config.set("panda.vision.height", 18);
+        config.set("panda.vision.textures.enabled", true);
+        config.set("panda.vision.save_images", false);
+        try (var vision = new VisionController(f.plugin, Settings.load(config).vision(), folder)) {
+            var capture = vision.look(
+                    f.player, false, new VisionRequest(VisionRequest.Lens.ZOOM, SceneRenderer.View.CLEAN, true));
+            finish(f, vision);
+            assertNotNull(capture.get().image());
+            assertFalse(capture.get().saved());
+            assertTrue(capture.get().summary().contains("Map-color fallback."));
+            assertTrue(capture.get().summary().contains("Clean color"));
+            assertTrue(vision.status().contains("texture_fallbacks=1"));
+            assertFalse(java.nio.file.Files.exists(folder.resolve("captures")));
+        }
+    }
+
+    @Test
+    void cancellingPendingLookStopsTicksAndDoesNotPublishAScene() {
+        Fixture f = fixture();
+        try (var vision = new VisionController(f.plugin, f.settings.vision(), folder)) {
+            var pending = vision.look(f.player, false, VisionRequest.scan());
+            pending.cancel(false);
+            vision.tick();
+            assertTrue(vision.status().contains("captures=0"));
+            verify(f.world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
+        }
+    }
+
     @Test
     void lookCompletesWithAnImageAndSavesAlignedFiles() throws Exception {
         Fixture f = fixture();
@@ -272,8 +366,22 @@ class VisionControllerTest {
             assertTrue(vision.status().contains("captures=0"));
             var files =
                     folder.resolve("captures").resolve(f.player.getUniqueId().toString());
-            for (String name : List.of("color.png", "depth.png", "labels.png", "metadata.json"))
+            for (String name :
+                    List.of("color.png", "clean.png", "spatial.png", "depth.png", "labels.png", "metadata.json"))
                 assertTrue(java.nio.file.Files.size(files.resolve(name)) > 0);
+            var digests = com.google.gson.JsonParser.parseString(
+                            java.nio.file.Files.readString(files.resolve("metadata.json")))
+                    .getAsJsonObject()
+                    .getAsJsonObject("image_sha256");
+            assertEquals(5, digests.size());
+            for (String name : digests.keySet()) {
+                var bytes = java.nio.file.Files.readAllBytes(files.resolve(name));
+                assertEquals(
+                        HexFormat.of()
+                                .formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                                        .digest(bytes)),
+                        digests.get(name).getAsString());
+            }
             assertEquals(
                     16,
                     javax.imageio.ImageIO.read(files.resolve("color.png").toFile())

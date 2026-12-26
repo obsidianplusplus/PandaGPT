@@ -10,7 +10,8 @@ import org.bukkit.util.Vector;
 public final class BlockRaycaster {
     private final World world;
     private final Set<Long> sentChunks;
-    private final int minHeight, maxHeight;
+    private Set<Long> currentlySent;
+    private final int minHeight, maxHeight, transparentLayers;
 
     private record Pos(int x, int y, int z) {}
 
@@ -52,13 +53,28 @@ public final class BlockRaycaster {
     private long reads, cacheHits;
 
     public BlockRaycaster(World world, Set<Long> sentChunks) {
+        this(world, sentChunks, 0);
+    }
+
+    /** transparentLayers 为允许继续推进的透明命中次数；0 表示在第一次命中时立即停止。 */
+    public BlockRaycaster(World world, Set<Long> sentChunks, int transparentLayers) {
+        if (transparentLayers < 0 || transparentLayers > 3)
+            throw new IllegalArgumentException("transparentLayers must be in [0,3]");
         this.world = world;
         this.sentChunks = Set.copyOf(sentChunks);
+        currentlySent = this.sentChunks;
+        this.transparentLayers = transparentLayers;
         minHeight = world.getMinHeight();
         maxHeight = world.getMaxHeight();
     }
     /** 缓存寿命恰好一个 tick，绝不跨 tick 保留可变的方块状态。 */
     public void beginTick(long tick) {
+        beginTick(tick, sentChunks);
+    }
+
+    /** 已发区块可能在跨 tick 采样时被撤回。仅访问开始时与当前 tick 均已发送的区块。 */
+    public void beginTick(long tick, Set<Long> currentlySent) {
+        this.currentlySent = currentlySent;
         if (cacheTick != tick) {
             cells.clear();
             chunks.clear();
@@ -76,7 +92,9 @@ public final class BlockRaycaster {
 
     private boolean accessible(int x, int z) {
         long key = chunkKey(x >> 4, z >> 4);
-        return sentChunks.contains(key) && chunks.computeIfAbsent(key, k -> world.isChunkLoaded(x >> 4, z >> 4));
+        return sentChunks.contains(key)
+                && (currentlySent == sentChunks || currentlySent.contains(key))
+                && chunks.computeIfAbsent(key, k -> world.isChunkLoaded(x >> 4, z >> 4));
     }
 
     private Cell cell(int x, int y, int z) {
@@ -100,6 +118,9 @@ public final class BlockRaycaster {
         private final int range;
         private final VoxelMarcher.Cursor cursor;
         private RaySample sample = RaySample.empty(RaySample.Kind.NO_HIT_WITHIN_RANGE);
+        // 仅在确实命中透明材质后分配。玻璃后方沿原 DDA 继续，共享原始距离上限与逐格配额。
+        private RaySample[] layers;
+        private int layerCount;
 
         private Trace(Camera camera, Camera.Vec3 direction, int range) {
             this.camera = camera;
@@ -114,7 +135,25 @@ public final class BlockRaycaster {
         }
         /** 返回 null 表示因预算暂停，而不是未知或天空；Bukkit 访问始终发生在调用方所在的主线程。 */
         public RaySample advance(BooleanSupplier permitCell) {
-            return cursor.advance(permitCell, this::visit) ? sample : null;
+            if (!cursor.advance(permitCell, this::visit)) return null;
+            while (layerCount > 0) sample = layers[--layerCount].withBehind(sample);
+            return sample;
+        }
+
+        /** 跨 tick 暂停期间的命中也要参与控制器的方块变更检查。 */
+        public boolean hasHit(int x, int y, int z) {
+            for (int i = 0; i < layerCount; i++) {
+                RaySample p = layers[i];
+                if (p.blockX() == x && p.blockY() == y && p.blockZ() == z) return true;
+            }
+            return false;
+        }
+
+        // 保留首命中前的原版形状判定。透光采样遇到非空气且交点不可信时，保守截断，不暴露更远的数据。
+        private boolean uncertainShape() {
+            if (layerCount == 0) return true;
+            sample = layers[--layerCount];
+            return false;
         }
 
         private boolean visit(int x, int y, int z, double entry, double exit) {
@@ -127,28 +166,31 @@ public final class BlockRaycaster {
             Block block = cell.block;
             if (cell.air) return true;
             var hit = block.rayTrace(start, vector, range, FluidCollisionMode.ALWAYS);
-            if (hit == null) return true;
+            if (hit == null) return uncertainShape();
             var point = hit.getHitPosition();
             Camera.Vec3 position = new Camera.Vec3(point.getX(), point.getY(), point.getZ());
             double distance = camera.origin().distance(position);
             // 只接受落在当前遍历格子内的命中；部分形状的方块可能因此漏检。
-            if (distance + 1e-6 < entry || distance - 1e-6 > exit) return true;
+            if (!Double.isFinite(distance)
+                    || distance + 1e-6 < entry
+                    || distance - 1e-6 > exit
+                    || (layerCount > 0 && distance <= layers[layerCount - 1].distance())) return uncertainShape();
             Surface surface = surface(cell);
             int light = surface.light();
             var face = hit.getHitBlockFace();
-            if (face != null) {
+            if (face != null
+                    && face.getModX() * vector.getX() + face.getModY() * vector.getY() + face.getModZ() * vector.getZ()
+                            < 0) {
                 int nx = x + face.getModX(), ny = y + face.getModY(), nz = z + face.getModZ();
                 if (ny >= minHeight && ny < maxHeight && accessible(nx, nz))
                     light = Math.max(light, cell(nx, ny, nz).block.getLightLevel());
             }
-            sample = new RaySample(
+            RaySample surfaceHit = new RaySample(
                     RaySample.Kind.HIT,
                     distance,
                     cell.material.name(),
                     surface.state(),
-                    hit.getHitBlockFace() == null
-                            ? "UNKNOWN"
-                            : hit.getHitBlockFace().name(),
+                    face == null ? "UNKNOWN" : face.name(),
                     surface.color(),
                     light,
                     position,
@@ -156,6 +198,12 @@ public final class BlockRaycaster {
                     y,
                     z,
                     surface.tint());
+            if (layerCount < transparentLayers && surfaceHit.translucent()) {
+                if (layers == null) layers = new RaySample[transparentLayers];
+                layers[layerCount++] = surfaceHit;
+                return true;
+            }
+            sample = surfaceHit;
             return false;
         }
     }

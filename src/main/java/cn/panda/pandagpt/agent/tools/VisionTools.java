@@ -9,7 +9,10 @@ import cn.panda.pandagpt.ChatGPTIntegration;
 import cn.panda.pandagpt.agent.AgentTool;
 import cn.panda.pandagpt.agent.Schema;
 import cn.panda.pandagpt.agent.ToolResult;
+import cn.panda.pandagpt.vision.SceneRenderer;
+import cn.panda.pandagpt.vision.VisionRequest;
 import java.util.List;
+import java.util.Locale;
 
 /** “vision” 技能的工具：重建视角、核对并标记对象、回忆周围环境。 */
 public final class VisionTools {
@@ -27,29 +30,52 @@ public final class VisionTools {
                                 .thenApply(capture -> ToolResult.ok(capture.summary()))),
                 AgentTool.async(
                         "look",
-                        "Reconstruct what the player is looking at right now: a server-side raycast image with real "
-                                + "textures, numbered surface regions, local collision checks and visible entities. Takes "
-                                + "a few seconds; the player must hold still. Use for scenes, relative references or entities. "
-                                + "For just the crosshair block prefer inspect_target.",
-                        object(bool("show_hits", "Show sampled ray hits to the player as private particles")),
+                        "Look through the player's eyes using server rays. For a whole scene, relative positions, visible threats, building critique or changes. "
+                                + "Hold still. For one pointed block use inspect_target. Reuse an existing capture for follow-ups.",
+                        object(
+                                Schema.choice(
+                                        "lens",
+                                        "quick: fast, max 48 blocks. normal: full scene. zoom: resample narrow FOV around crosshair, no extra range.",
+                                        false,
+                                        "quick",
+                                        "normal",
+                                        "zoom"),
+                                Schema.choice(
+                                        "view",
+                                        "annotated: IDs. clean: block textures without tags. spatial: color-coded distance. text: geometry only, no image.",
+                                        false,
+                                        "annotated",
+                                        "clean",
+                                        "spatial",
+                                        "text"),
+                                bool("show_hits", "Show sampled hits as private particles if explicitly requested")),
                         p -> ToolSupport.vision(plugin, p),
                         ToolSupport.activity("look"),
-                        (context, args) -> plugin.vision()
-                                .look(
-                                        context.player(),
-                                        Schema.flag(args, "show_hits")
-                                                && context.player().hasPermission("pandagpt.vision.debug"))
-                                .thenApply(capture -> new ToolResult(
-                                        (capture.observation() == null
-                                                        ? ""
-                                                        : "Server raycast, approximate view. Blue = no hit, grey = unknown.\n"
-                                                                + capture.observation()
-                                                                        .context() + "\n")
-                                                + capture.summary()
-                                                + "\nRegion IDs (#n) are valid only for this capture; pass one to "
-                                                + "focus_object to verify and highlight it."
-                                                + (capture.saved() ? " Images were saved for administrators." : ""),
-                                        capture.image()))),
+                        (context, args) -> {
+                            String view = Schema.text(args, "view");
+                            boolean image = context.visionInput() && !view.equals("text");
+                            String lens = Schema.text(args, "lens");
+                            var request = new VisionRequest(
+                                    lens.isEmpty()
+                                            ? (image ? VisionRequest.Lens.NORMAL : VisionRequest.Lens.QUICK)
+                                            : VisionRequest.Lens.valueOf(lens.toUpperCase(Locale.ROOT)),
+                                    !image || view.isEmpty()
+                                            ? SceneRenderer.View.ANNOTATED
+                                            : SceneRenderer.View.valueOf(view.toUpperCase(Locale.ROOT)),
+                                    image);
+                            var pending = plugin.vision()
+                                    .look(
+                                            context.player(),
+                                            Schema.flag(args, "show_hits")
+                                                    && context.player().hasPermission("pandagpt.vision.debug"),
+                                            request);
+                            var result = pending.thenApply(c -> new ToolResult(
+                                    c.summary() + (c.saved() ? "\nImages saved for administrators." : ""), c.image()));
+                            result.whenComplete((r, failure) -> {
+                                if (result.isCancelled()) pending.cancel(false);
+                            });
+                            return result;
+                        }),
                 AgentTool.of(
                         "focus_object",
                         "Verify a numbered region from look or inspect_target against the live world. "

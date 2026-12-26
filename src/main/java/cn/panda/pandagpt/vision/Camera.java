@@ -88,6 +88,12 @@ public record Camera(Vec3 origin, double yaw, double pitch, int width, int heigh
     public boolean matches(Vec3 eye, double currentYaw, double currentPitch, VisionSettings settings) {
         Camera current = new Camera(eye, currentYaw, currentPitch, width, height, verticalFov);
         double angle = Math.toDegrees(Math.acos(Math.clamp(forward().dot(current.forward()), -1, 1)));
-        return origin.distance(eye) <= settings.movementTolerance() && angle <= settings.angleTolerance();
+        return origin.distance(eye) <= settings.movementTolerance()
+                && angle
+                        <= settings.angleTolerance()
+                                * Math.min(
+                                        1,
+                                        Math.tan(Math.toRadians(verticalFov) / 2)
+                                                / Math.tan(Math.toRadians(settings.verticalFov()) / 2));
     }
 }

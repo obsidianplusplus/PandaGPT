@@ -57,6 +57,10 @@ public final class LoadGovernor {
         }
     }
 
+    public boolean pressured() {
+        return pressured;
+    }
+
     public String status() {
         long[] sorted = Arrays.copyOf(times, size);
         Arrays.sort(sorted);

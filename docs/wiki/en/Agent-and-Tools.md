@@ -49,7 +49,7 @@ sequenceDiagram
 
 ### How tools are selected
 
-In 3.4.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
+In 3.5.0, enabled skills, active integrations, turn type and player permissions determine the available catalog. Step one declares up to 12 eligible tools plus `load_skill` and `find_tools`. Small sets are sent in full. Ranking uses the current request, multilingual cues, custom skill keywords, the previous question for short follow-ups, recent successful tools and the current task. Pending-command responses and proactive silence are included whenever available.
 
 “Take me home and check my balance” can surface navigation and economy together. Reading a skill or searching by task adds more declarations on the next step. Ranking only controls visibility. The server checks permissions and arguments at execution. Search cannot unlock restricted tools.
 
@@ -81,7 +81,7 @@ See [Agent Runtime](Agent-Runtime.md) for phases, full configuration, cost, exam
 
 ## 🛠️ Tool catalog
 
-Version 3.4.0 includes 53 built-in skills. The tables list 91 registrable tools and two discovery functions. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
+Version 3.5.0 includes 53 built-in skills. The tables list 95 registrable tools and two discovery functions. Ordinary tools need an enabled skill listing them under `tools`. Integration tools also need an active adapter and permissions. Four runtime tools follow `panda.agent.runtime.enabled` and the core `panda` skill, including older custom core skills that omit them. Follow-ups also require proactive assistance.
 
 ### Discovery, tasks and sessions
 
@@ -144,6 +144,10 @@ See [Creative Features](Creative-Features.md) for worked examples and six guided
 |---|---|
 | `inspect_target` | Check the crosshair block with one ray and no full image. Requires `pandagpt.vision` |
 | `look` | Reconstruct a first-person scene with object IDs, entities and local space. Requires vision access |
+| `search_scene` | Filter visible regions and entities by location, kind, name, ID or distance |
+| `inspect_pixel` | Read one sampled ray by screen coordinates in thousandths, including the nearest visible entity box |
+| `measure_scene` | Report distance, coordinate differences and screen relation between two anchors from one capture |
+| `compare_scene` | Compare shared block coordinates and entities visible in both recent requested frames |
 | `focus_object` | Verify a capture and region against the live world. Particle outlines additionally require `pandagpt.vision.debug` |
 | `recall_surroundings` | Recall the latest background observation. Requires vision access |
 | `nearby_entities` | Nearby mobs, hostile first |

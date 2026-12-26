@@ -7,4 +7,8 @@ import org.bukkit.entity.Player;
  *
  * @param language 玩家语言，用于需要渲染文本的结果
  */
-public record ToolContext(Player player, AgentTurn turn, String language) {}
+public record ToolContext(Player player, AgentTurn turn, String language, boolean visionInput) {
+    public ToolContext(Player player, AgentTurn turn, String language) {
+        this(player, turn, language, true);
+    }
+}

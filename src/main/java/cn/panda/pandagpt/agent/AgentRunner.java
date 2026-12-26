@@ -92,6 +92,7 @@ public final class AgentRunner {
     private final MainThread main;
     private final Function<UUID, Player> players;
     private final int contextBudget;
+    private final boolean visionInput;
 
     public AgentRunner(
             AiProvider provider,
@@ -109,6 +110,18 @@ public final class AgentRunner {
             MainThread main,
             Function<UUID, Player> players,
             int contextBudget) {
+        this(provider, settings, skills, main, players, contextBudget, true);
+    }
+
+    public AgentRunner(
+            AiProvider provider,
+            AgentSettings settings,
+            SkillLibrary skills,
+            MainThread main,
+            Function<UUID, Player> players,
+            int contextBudget,
+            boolean visionInput) {
+        this.visionInput = visionInput;
         this.provider = provider;
         this.settings = settings;
         this.skills = skills;
@@ -228,7 +241,8 @@ public final class AgentRunner {
                         }
                         messages.add(Message.tool(batch.get(i), content));
                         if (plan.turn().silent()) return new Outcome("", step, false);
-                        if (result.image() != null) image = result.image();
+                        if (visionInput && result.image() != null) image = result.image();
+                        if (known.equals("look") && result.state() == ToolResult.State.READ) router.openScene();
                     }
                 } finally {
                     pending.forEach(f -> {
@@ -352,7 +366,7 @@ public final class AgentRunner {
                     player.sendActionBar(
                             Lang.component(player, Lang.Prefix.NONE, NamedTextColor.GRAY, tool.activity()));
                 }
-                return tool.call(new ToolContext(player, plan.turn(), plan.language()), args);
+                return tool.call(new ToolContext(player, plan.turn(), plan.language(), visionInput), args);
             });
         } catch (RuntimeException e) {
             return CompletableFuture.failedFuture(e);

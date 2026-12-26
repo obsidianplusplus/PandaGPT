@@ -39,7 +39,7 @@ public record EntityObservation(
         // 限制复制的候选数量与后续元数据工作；底层的空间查询本身无法中途打断。
         for (Entity e : world.getNearbyEntities(box, candidate -> scanned[0]++ < 256 && permit.getAsBoolean())) {
             if (!permit.getAsBoolean()) break;
-            if (e == player || !e.isValid() || !player.canSee(e)) continue;
+            if (e == player || !e.isValid() || e.isInvisible() || !player.canSee(e) || !e.isTrackedBy(player)) continue;
             var location = e.getLocation();
             int x = location.getBlockX(), z = location.getBlockZ();
             if (!sent.contains(BlockRaycaster.chunkKey(x >> 4, z >> 4)) || !world.isChunkLoaded(x >> 4, z >> 4))

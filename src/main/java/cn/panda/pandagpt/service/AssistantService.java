@@ -212,7 +212,8 @@ public final class AssistantService implements AutoCloseable {
                 skills,
                 this::onMain,
                 id -> plugin.getServer().getPlayer(id),
-                settings.contextBudget());
+                settings.contextBudget(),
+                settings.visionInput());
         workers = new ThreadPoolExecutor(
                 settings.workers(),
                 settings.workers(),
@@ -239,7 +240,8 @@ public final class AssistantService implements AutoCloseable {
                         Player current = plugin.getServer().getPlayer(playerId);
                         return current != null && current.hasPermission("pandagpt.models") ? current : null;
                     },
-                    choice.contextBudget());
+                    choice.contextBudget(),
+                    choice.visionInput());
             alternates.put(id, new Alternate(alternate, client));
         });
     }
@@ -274,6 +276,21 @@ public final class AssistantService implements AutoCloseable {
                         player,
                         settings.trigger(),
                         toolsFor(player, AgentTurn.Kind.CONVERSATION).keySet());
+                return true;
+            }
+            case "视觉", "視覺", "vision", "扫视", "掃視", "scan" -> {
+                var available = toolsFor(player, AgentTurn.Kind.CONVERSATION).keySet();
+                if (!available.contains("look")) {
+                    tell(player, player.hasPermission("pandagpt.vision") ? "vision.disabled" : "vision.no_permission");
+                } else if (text.equalsIgnoreCase("scan") || text.equals("扫视") || text.equals("掃視")) {
+                    VisionMenu.scan(player, plugin.vision());
+                } else {
+                    VisionMenu.show(
+                            player,
+                            settings.trigger(),
+                            available,
+                            selectedSettings(previous).visionInput());
+                }
                 return true;
             }
             case "模型", "可用模型", "models", "model" -> {
@@ -994,6 +1011,12 @@ public final class AssistantService implements AutoCloseable {
         variables.put("language", language);
         String capabilities = skills.catalog(available.keySet());
         if (available.containsKey("look")) {
+            capabilities += "\n准星方块用 inspect_target；远处细节用 look 的 zoom，建筑配色用 clean，近处风险用 quick。刚才的画面优先复用，编号只属于同一次观察。";
+            if (available.containsKey("search_scene") && plugin.perception() != null) {
+                var snapshot = plugin.perception().sceneView(player, "");
+                if (snapshot != null)
+                    capabilities += "\n有可复用的主动观察，追问先用 search_scene / inspect_pixel。" + snapshot.header();
+            }
             if (!selectedSettings(sessions.get(player.getUniqueId())).visionInput())
                 capabilities += "\n本轮视觉只返回文字观察，不能向模型附图。";
             if (!player.hasPermission("pandagpt.vision.debug")) capabilities += "\n可以核对区域，不能显示粒子高亮。";
@@ -1158,7 +1181,14 @@ public final class AssistantService implements AutoCloseable {
             String why = !skills.enabledTools().contains(tool.name())
                     ? "skill disabled"
                     : switch (tool.name()) {
-                        case "look", "focus_object", "inspect_target", "recall_surroundings" ->
+                        case "look",
+                                "focus_object",
+                                "inspect_target",
+                                "recall_surroundings",
+                                "search_scene",
+                                "inspect_pixel",
+                                "measure_scene",
+                                "compare_scene" ->
                             player.hasPermission("pandagpt.vision") ? "vision/perception disabled" : "pandagpt.vision";
                         case "propose_command" ->
                             !settings.allowExecution()

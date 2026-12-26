@@ -1,6 +1,7 @@
 package cn.panda.pandagpt.perception;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import cn.panda.pandagpt.vision.*;
 import java.util.*;
@@ -40,6 +41,29 @@ class EntityObservationTest {
         assertEquals("OCCLUDED_SAMPLES", visibility(entity, PerceptionFixtures.hit(0, 0, 1, "STONE"), 24));
         assertEquals(
                 "OUTSIDE_FOV", visibility(entity(.5, -5), RaySample.empty(RaySample.Kind.NO_HIT_WITHIN_RANGE), 24));
+    }
+
+    @Test
+    void untrackedInvisibleAndHiddenEntitiesNeverEnterTheCandidateList() {
+        var player = mock(org.bukkit.entity.Player.class);
+        var world = mock(org.bukkit.World.class);
+        when(player.getWorld()).thenReturn(world);
+        when(player.getEyeLocation()).thenReturn(new org.bukkit.Location(world, .5, 64, .5));
+        var hidden = mock(org.bukkit.entity.Entity.class);
+        var invisible = mock(org.bukkit.entity.Entity.class);
+        var untracked = mock(org.bukkit.entity.Entity.class);
+        var candidates = List.of(hidden, invisible, untracked);
+        for (var e : candidates) {
+            when(e.isValid()).thenReturn(true);
+            when(e.isTrackedBy(player)).thenReturn(e != untracked);
+            when(player.canSee(e)).thenReturn(e != hidden);
+            when(e.isInvisible()).thenReturn(e == invisible);
+        }
+        doReturn(candidates).when(world).getNearbyEntities(any(org.bukkit.util.BoundingBox.class), any());
+        var result =
+                EntityObservation.capture(player, PerceptionSettings.load(cn.panda.pandagpt.TestSupport.config()), 100);
+        assertTrue(result.isEmpty());
+        for (var e : candidates) verify(e, never()).getLocation();
     }
 
     @Test

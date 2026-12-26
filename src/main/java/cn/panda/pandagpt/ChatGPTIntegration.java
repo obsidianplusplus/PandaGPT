@@ -16,6 +16,7 @@ import cn.panda.pandagpt.agent.tools.PlaceTools;
 import cn.panda.pandagpt.agent.tools.PlanningTools;
 import cn.panda.pandagpt.agent.tools.ReminderTools;
 import cn.panda.pandagpt.agent.tools.RuntimeTools;
+import cn.panda.pandagpt.agent.tools.SceneTools;
 import cn.panda.pandagpt.agent.tools.VisionTools;
 import cn.panda.pandagpt.agent.tools.WorldTools;
 import cn.panda.pandagpt.ai.HttpAiProvider;
@@ -235,6 +236,7 @@ public final class ChatGPTIntegration extends JavaPlugin {
                 .register(GoalTools.create(this))
                 .register(WorldTools.create(this))
                 .register(VisionTools.create(this))
+                .register(SceneTools.create(this))
                 .register(CommandTools.create(this))
                 .register(BuildTools.create(this))
                 .register(NavigationTools.create(this))

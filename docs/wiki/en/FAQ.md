@@ -38,6 +38,7 @@ Set `vision: false`. The agent still calls `look` and receives text results (obj
 <details>
 <summary><b>Vision says texture assets are not ready</b></summary>
 
+3.5.0 defaults to a marked map-color fallback. Disable `panda.vision.textures.fallback` to require the pack. `panda scan` and text-only requests work without textures.
 The plugin is downloading official textures in the background (see the console), or the download failed, usually because the server can't reach Mojang. Configure `panda.proxy`, or let the plugin download once on another machine and copy `assets/vanilla-26.3.zip`. See [Installation](Installation.md#textures).
 
 </details>

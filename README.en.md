@@ -14,7 +14,7 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.4.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.5.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
 ![Providers](https://img.shields.io/badge/provider_presets-20%2Bcustom-8957e5?style=flat-square)
@@ -41,7 +41,7 @@ Try `panda help me get home` or `@Panda! What is this?`. Send `panda chat mode` 
 <td width="33%" valign="top">
 
 ### 🧠 A real agent
-The first turn selects a small set from 91 tools and 53 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
+The first turn selects a small set from 95 tools and 53 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
 
 </td>
 <td width="33%" valign="top">
@@ -73,7 +73,23 @@ Every state change needs the player's confirmation and runs as that player. Work
 </tr>
 </table>
 
-## Try the new features in 3.4.0
+## Vision in 3.5.0
+
+Use `panda vision` for suggestions and **`panda scan`** for a private 15×5 distance grid. Open chat and hover over a cell for block type, distance and coordinates. A local scan requires no model key and writes no PNG or long-term memory. It requires `pandagpt.vision` (operators by default).
+
+| Goal | Try saying |
+|---|---|
+| Distant details | `panda Zoom in on the distant block under my crosshair` |
+| Building feedback | `panda Use a clean view to critique the wood and stone colors` |
+| Measure two targets | `panda How far apart are the chest on the left and the furnace on the right?` |
+| Follow up | `panda What was in the top left corner of that scan?` |
+| Check changes | `panda Look again and compare with the previous view` |
+
+[Vision guide and three views](docs/wiki/en/Vision-and-Perception.md) · [Configuration](docs/wiki/en/Configuration.md)
+
+Download the [offline viewer](docs/vision-viewer.html), open it locally and select a matching `metadata.json` and PNG files to inspect the scene and measure distances.
+
+## More ideas
 
 Send `panda examples` for a list tailored to your permissions. Click a suggestion to edit it in chat before sending.
 
@@ -118,7 +134,7 @@ Keep your data folder and replace the old JAR while the server is stopped. Run `
 
 > Requirements: **Paper 26.3** · **Java 25** · an API key for a model with tool calling
 
-**1. Install**: put `PandaGPT-3.4.0.jar` in `plugins/` and restart.
+**1. Install**: put `PandaGPT-3.5.0.jar` in `plugins/` and restart.
 
 **2. Add a key**: edit `plugins/PandaGPT/config.yml`
 
@@ -218,7 +234,7 @@ Native adapters now cover NPCs, shop trading sessions, quest stages, islands, cu
 flowchart LR
     P["🎮 Player talks"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
     A -->|load_skill| S["📜 53 skills"]
-    A -->|tool calls| T["🛠️ 91 tools<br/>bounded concurrent reads"]
+    A -->|tool calls| T["🛠️ 95 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World · inventory · memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision"]
@@ -303,7 +319,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-Output: `target/PandaGPT-3.4.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
+Output: `target/PandaGPT-3.5.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
 
 ---
 

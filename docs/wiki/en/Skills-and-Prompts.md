@@ -25,7 +25,7 @@ flowchart LR
     F --> D
 ```
 
-In 3.4.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
+In 3.5.0, each player and turn gets an eligible catalog. Skills listing tools need at least one available tool. Partial availability narrows the description, and instruction lines naming unavailable functions are filtered. Knowledge-only skills remain accessible. `always: true` places the filtered instructions in the system prompt.
 
 The first step declares up to 12 ordinary tools plus two discovery tools. The model can call declared tools directly. For detailed guidance, `load_skill(name)` returns the instructions and adds that skill’s eligible tools on the next step. `find_tools(query)` takes a task, skill or function name of 1–200 characters and returns up to 6 matches. If none match, it lists eligible names for another search. Both operations count toward the tool budget.
 
@@ -67,7 +67,7 @@ The limit is 80 loaded skills and 16 KiB per file. Headers are parsed line by li
 | Enable only with a plugin | Add `requires: <integration id or plugin name>` |
 | Disable skills | `panda.agent.disabled_skills: [commands, vision]`. Other enabled skills can still list the same tools |
 
-On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.4.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
+On upgrade from 3.2.0, recognized unmodified skill and prompt copies use 3.5.0 bundled content without overwriting disk files. Customized files retain priority. To enable crosshair checks with a custom `vision.md`, include `inspect_target` in `tools`. Remove instructions asking the model to repeat player text. The server supplies it for `update_plan`, `add_note` and `remember_game_memory`.
 
 ### Built-in skills (53)
 

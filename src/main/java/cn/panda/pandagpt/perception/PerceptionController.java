@@ -102,6 +102,7 @@ public final class PerceptionController implements AutoCloseable {
     private final Clock clock;
     private final ObservationTimeline timeline;
     private final ObservationTimeline crosshairs;
+    private final SceneHistory activeScenes;
     private final Map<UUID, State> states = new LinkedHashMap<>();
     private final List<UUID> online = new ArrayList<>();
     private final Set<UUID> onlineSet = new HashSet<>();
@@ -129,6 +130,7 @@ public final class PerceptionController implements AutoCloseable {
         this.clock = clock;
         timeline = new ObservationTimeline(settings.maxPlayers());
         crosshairs = new ObservationTimeline(settings.maxPlayers());
+        activeScenes = new SceneHistory(settings);
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             joined(player);
         }
@@ -291,9 +293,19 @@ public final class PerceptionController implements AutoCloseable {
 
     /** 接收一次完成的观察：更新时间线、记录可交互地标，并生成局部风险候选。 */
     public void accept(Player player, Observation observation) {
+        accept(player, observation, false);
+    }
+
+    /** 本地扫视只更新主动帧查询，既不自动记忆地标，也不触发建议或覆盖环境观察。 */
+    public void acceptScan(Player player, Observation observation) {
+        if (intentsAvailable()) activeScenes.accept(player.getUniqueId(), observation);
+    }
+
+    public void accept(Player player, Observation observation, boolean playerRequested) {
         if (closed || !settings.enabled()) {
             return;
         }
+        if (playerRequested) activeScenes.accept(player.getUniqueId(), observation);
         var differences = timeline.accept(player.getUniqueId(), observation);
         State s = state(player);
         if (s == null) {
@@ -591,7 +603,27 @@ public final class PerceptionController implements AutoCloseable {
                 player.getUniqueId(), player.getWorld().getUID(), clock.millis(), settings.sceneTtlSeconds() * 1000L);
         if (target != null && target.captureId().toString().equals(captureId)) return target;
         Observation scene = latest(player);
-        return scene != null && scene.captureId().toString().equals(captureId) ? scene : null;
+        if (scene != null && scene.captureId().toString().equals(captureId)) return scene;
+        SceneView active =
+                activeScenes.get(player.getUniqueId(), player.getWorld().getUID(), clock.millis());
+        return active != null && active.observation().captureId().toString().equals(captureId)
+                ? active.observation()
+                : null;
+    }
+
+    /** 仅复用最近的主动视野。准星或后台采样不会替换主动观察，也不能作为对比基准。 */
+    public SceneView sceneView(Player player, String captureId) {
+        if (!intentsAvailable()
+                || !player.isOnline()
+                || !player.hasPermission("pandagpt.use")
+                || !player.hasPermission("pandagpt.vision")
+                || !plugin.settings().vision().enabled()) return null;
+        SceneView view =
+                activeScenes.get(player.getUniqueId(), player.getWorld().getUID(), clock.millis());
+        if (view == null
+                || (!captureId.isEmpty()
+                        && !view.observation().captureId().toString().equalsIgnoreCase(captureId))) return null;
+        return validView(player, view.observation()) ? view : null;
     }
 
     public String context(Player player) {
@@ -1095,6 +1127,7 @@ public final class PerceptionController implements AutoCloseable {
     public void changed(UUID world, SceneObjects.Pos pos) {
         timeline.invalidate(world, pos);
         crosshairs.invalidate(world, pos);
+        activeScenes.invalidate(world, pos);
         memory.invalidate(world, pos);
         if (vision != null) {
             vision.changed(world, pos);
@@ -1123,12 +1156,14 @@ public final class PerceptionController implements AutoCloseable {
         memory.release(player.getUniqueId());
         timeline.remove(player.getUniqueId());
         crosshairs.remove(player.getUniqueId());
+        activeScenes.remove(player.getUniqueId());
     }
 
     public void clearTransient() {
         deliveries.clear();
         timeline.clear();
         crosshairs.clear();
+        activeScenes.clear();
         states.values().forEach(s -> s.quiet.clear());
     }
 
@@ -1171,5 +1206,6 @@ public final class PerceptionController implements AutoCloseable {
         deliveries.clear();
         timeline.clear();
         crosshairs.clear();
+        activeScenes.clear();
     }
 }

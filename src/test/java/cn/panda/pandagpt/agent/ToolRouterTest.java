@@ -65,6 +65,20 @@ class ToolRouterTest {
     }
 
     @Test
+    void visualQuestionsExposeAnAppropriateReadAndOpenOnlyPermittedFollowups() {
+        assertTrue(names(route("放大准星附近，远处是什么？")).contains("look"));
+        assertTrue(names(route("画面左上角的是什么？")).containsAll(Set.of("look", "inspect_pixel")));
+        assertTrue(names(route("画面左边和右边的两个目标相距几格？")).containsAll(Set.of("look", "measure_scene")));
+        assertTrue(names(route("再看一次，和刚才的画面比有什么变化？")).containsAll(Set.of("look", "compare_scene")));
+        assertTrue(names(route("刚才扫视里的箱子呢")).contains("search_scene"));
+        tools.remove("measure_scene");
+        var router = route("你好");
+        router.openScene();
+        assertFalse(names(router).contains("measure_scene"));
+        assertTrue(names(router).containsAll(Set.of("search_scene", "inspect_pixel", "compare_scene", "focus_object")));
+    }
+
+    @Test
     void everydayExpressionsPrioritizeTheirOwnDomain() {
         assertTrue(names(route("把这里记成营地")).contains("remember_place"));
         assertTrue(names(route("这事不用盯了")).containsAll(Set.of("stop_plan", "clear_goal")));

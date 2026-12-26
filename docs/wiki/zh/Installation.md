@@ -21,7 +21,7 @@
 
 ### 1️⃣ 放入插件
 
-从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.4.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
+从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.5.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
 
 首次启动会生成：
 
@@ -124,7 +124,7 @@ panda:
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物位于 `target/PandaGPT-3.4.0.jar`。更多细节见 [开发指南](Development.md)。
+产物位于 `target/PandaGPT-3.5.0.jar`。更多细节见 [开发指南](Development.md)。
 
 <!-- nav:bottom -->
 ---

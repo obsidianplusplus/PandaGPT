@@ -14,7 +14,7 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.4.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.5.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
 ![Providers](https://img.shields.io/badge/模型预设-20%2B自定义-8957e5?style=flat-square)
@@ -41,7 +41,7 @@
 <td width="33%" valign="top">
 
 ### 🧠 真正的 Agent
-从 91 个工具和 53 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
+从 95 个工具和 53 个技能中，按权限、现场和最近对话选择首轮工具。需要时模型可以继续搜索和展开技能。会话内运行时支持 AI 维护任务计划、解释当前活动状态，并按时间或状态变化安排有限次数的主动复查。
 
 </td>
 <td width="33%" valign="top">
@@ -73,7 +73,23 @@
 </tr>
 </table>
 
-## 3.4.0 可以直接试的玩法
+## 3.5.0 视觉升级
+
+输入 `panda 视觉` 查看适合当前模型的示例。输入 **`panda 扫视`**，聊天栏会显示一张仅自己可见的 15×5 距离图。打开聊天框，鼠标悬停在格子上即可读方块、距离和坐标。扫视本身无需模型密钥，不写入 PNG 或长期记忆。需要 `pandagpt.vision` 权限，默认仅 OP。
+
+| 玩家想做什么 | 可以直接说 |
+|---|---|
+| 放大远处细节 | `panda 放大准星附近，远处的那个方块是什么？` |
+| 看建筑外观 | `panda 用干净画面看看这面墙，木头和石砖的配色协调吗？` |
+| 测量两侧目标 | `panda 画面左边的箱子和右边的熔炉相距几格？` |
+| 追问同一画面 | `panda 刚才扫视里左上角是什么？` |
+| 比较两次观察 | `panda 再看一次，和刚才的画面比有什么变化？` |
+
+[视觉指南与三种视图](docs/wiki/zh/Vision-and-Perception.md) · [配置与权限](docs/wiki/zh/Configuration.md)
+
+下载 [离线视觉查看器](docs/vision-viewer.html) 后在浏览器打开，选择同一组 `metadata.json` 和 PNG 即可检查画面和两点距离。
+
+## 更多玩法
 
 发 `panda 玩法` 打开按权限生成的示例列表。点选只会填入聊天框，你可以先改数字再发。
 
@@ -118,7 +134,7 @@
 
 > 环境：**Paper 26.3** · **Java 25** · 一个支持工具调用的模型 API 密钥
 
-**1. 安装**：把 `PandaGPT-3.4.0.jar` 放进 `plugins/` 并重启。
+**1. 安装**：把 `PandaGPT-3.5.0.jar` 放进 `plugins/` 并重启。
 
 **2. 填写密钥**：编辑 `plugins/PandaGPT/config.yml`
 
@@ -218,7 +234,7 @@ panda:
 flowchart LR
     P["🎮 玩家说话"] --> A["🧠 Agent<br/>系统提示 + 技能目录"]
     A -->|load_skill| S["📜 53 个技能"]
-    A -->|调用工具| T["🛠️ 91 个工具<br/>独立只读工具受控并发"]
+    A -->|调用工具| T["🛠️ 95 个工具<br/>独立只读工具受控并发"]
     T --> W["🌍 世界 · 背包 · 记忆"]
     T --> I["🔌 插件 API"]
     T --> V["👁️ 视觉重建"]
@@ -303,7 +319,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物：`target/PandaGPT-3.4.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
+产物：`target/PandaGPT-3.5.0.jar`。📖 [开发指南](docs/wiki/zh/Development.md)
 
 ---
 

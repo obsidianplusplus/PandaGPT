@@ -21,7 +21,7 @@
 
 ### 1️⃣ Install the plugin
 
-Download `PandaGPT-3.4.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
+Download `PandaGPT-3.5.0.jar` from the GitHub Actions artifacts ([Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → latest successful run → `PandaGPT-Paper-26.3`), or [build it yourself](#build). Put it in `plugins/` and restart. Remove the old JAR when upgrading.
 
 The first start creates:
 
@@ -124,7 +124,7 @@ Reloads and restarts clear working plans and pending checks rather than restorin
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-The JAR is written to `target/PandaGPT-3.4.0.jar`. See [Development](Development.md) for details.
+The JAR is written to `target/PandaGPT-3.5.0.jar`. See [Development](Development.md) for details.
 
 <!-- nav:bottom -->
 ---

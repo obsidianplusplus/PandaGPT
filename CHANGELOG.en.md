@@ -8,6 +8,13 @@
 
 Player-facing and server-owner changes, configuration updates and upgrade notes, with the latest changes first.
 
+## 3.5.0 · Vision and measurements
+
+- Added `panda vision` and `panda scan`. Local scans show a private hover grid, local hazards and sampled visible entities in 12 languages.
+- `look` supports quick, normal and zoom lenses with annotated, clean, spatial or text output. Text-only models skip PNG processing. Four new queries bring the catalog to 95 tools across 53 skills.
+- Added support for 26.3 texture objects, bounded glass and water sampling, spaced labels and explicit map-color fallback.
+- Filtered hidden entities and rechecked sent chunks on each sampling tick. Added rendering, sampling and scene tests. Custom `skills/vision.md` overrides should be reviewed for the four new tools.
+
 ## 3.4.0 · Expedition planning, building and model selection
 
 - Add ten read-only tools covering expedition supplies, durability, food, portal conversion, routes, materials, batch costs, gathering, storage and fuel. Four tool skills and six scenario guides bring the totals to 91 registered tools and 53 skills.

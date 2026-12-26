@@ -70,6 +70,8 @@ public final class VisionController implements AutoCloseable {
         final boolean debug;
         final boolean ambient;
         final boolean crosshair;
+        final VisionRequest request;
+        Set<Long> sentThisTick = Set.of();
         final SpatialSurvey survey;
         final List<RaySample> samples = new ArrayList<>();
         // 已命中的方块坐标；只有这些坐标变化才会使已采样数据过期。
@@ -77,6 +79,8 @@ public final class VisionController implements AutoCloseable {
         BlockRaycaster.Trace trace;
         List<EntityObservation> entities = List.of();
         boolean entitiesCaptured;
+        boolean localScan;
+        boolean usedTextureFallback;
         int particles;
         volatile boolean cancelled;
         Future<?> rendering;
@@ -90,7 +94,9 @@ public final class VisionController implements AutoCloseable {
                 boolean debug,
                 boolean ambient,
                 boolean crosshair,
-                PerceptionSettings perception) {
+                PerceptionSettings perception,
+                VisionRequest request,
+                int transparentLayers) {
             this.player = player.getUniqueId();
             this.world = player.getWorld();
             this.worldId = world.getUID();
@@ -103,7 +109,8 @@ public final class VisionController implements AutoCloseable {
             this.debug = debug;
             this.ambient = ambient;
             this.crosshair = crosshair;
-            raycaster = new BlockRaycaster(world, player.getSentChunkKeys());
+            this.request = request;
+            raycaster = new BlockRaycaster(world, player.getSentChunkKeys(), transparentLayers);
             var feet = player.getLocation();
             survey = crosshair || perception == null || !perception.enabled()
                     ? null
@@ -141,6 +148,7 @@ public final class VisionController implements AutoCloseable {
     private final Clock clock;
     private final Map<UUID, Job> jobs = new LinkedHashMap<>();
     private final Map<UUID, Long> lastStarted = new HashMap<>();
+    private final Map<UUID, Long> lastQuick = new HashMap<>();
     private final Map<UUID, Long> movementRetry = new HashMap<>();
     private final ThreadPoolExecutor renderer;
     private final TextureLibrary textures;
@@ -157,6 +165,8 @@ public final class VisionController implements AutoCloseable {
     private int roundRobin;
     private long blockReads;
     private long cacheHits;
+    private long completed, quickScans, geometryOnly, fallbackImages, failed;
+    private long lastCaptureTicks;
     private PerceptionController perception;
     private PerceptionSettings perceptionSettings;
 
@@ -237,6 +247,39 @@ public final class VisionController implements AutoCloseable {
      */
     public record Capture(String summary, AiRequest.Image image, Observation observation, boolean saved) {}
 
+    /** A small first-hit depth grid for private hover inspection. No PNG or model request. */
+    public record Scan(List<RaySample> points, Observation observation) {
+        public static final int COLUMNS = 15;
+        public static final int ROWS = 5;
+
+        public Scan {
+            points = List.copyOf(points);
+            if (points.size() != COLUMNS * ROWS) throw new IllegalArgumentException("Incomplete scan");
+        }
+
+        static Scan sample(Camera camera, List<RaySample> rays, Observation observation) {
+            var points = new ArrayList<RaySample>(COLUMNS * ROWS);
+            for (int row = 0; row < ROWS; row++) {
+                int y = (2 * row + 1) * camera.height() / (2 * ROWS);
+                for (int col = 0; col < COLUMNS; col++) {
+                    int x = (2 * col + 1) * camera.width() / (2 * COLUMNS);
+                    points.add(rays.get(y * camera.width() + x));
+                }
+            }
+            return new Scan(points, observation);
+        }
+    }
+
+    public CompletableFuture<Scan> scan(Player player) {
+        try {
+            var job = start(player, false, false, false, VisionRequest.scan());
+            job.localScan = true;
+            return job.result.thenApply(capture -> Scan.sample(job.camera, job.samples, capture.observation()));
+        } catch (LocalizedIOException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
     /**
      * Agent 的 look 工具：重建玩家当前第一人称视角。
      *
@@ -244,8 +287,12 @@ public final class VisionController implements AutoCloseable {
      * @return 采样完成后结束；视角变化、超时或被拒绝时以带原因的异常结束
      */
     public CompletableFuture<Capture> look(Player player, boolean showHits) {
+        return look(player, showHits, VisionRequest.standard());
+    }
+
+    public CompletableFuture<Capture> look(Player player, boolean showHits, VisionRequest request) {
         try {
-            return start(player, showHits, false, false).result;
+            return start(player, showHits, false, false, request).result;
         } catch (LocalizedIOException e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -254,7 +301,7 @@ public final class VisionController implements AutoCloseable {
     /** 单条准星射线与完整观察共享 tick 预算和并发上限，不需要纹理资源，不写入图片。 */
     public CompletableFuture<Capture> inspectTarget(Player player) {
         try {
-            return start(player, false, false, true).result;
+            return start(player, false, false, true, VisionRequest.scan()).result;
         } catch (LocalizedIOException e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -268,21 +315,26 @@ public final class VisionController implements AutoCloseable {
     /** 安排一次安静的环境观察：低分辨率、不读取纹理、不写文件、不调用模型。 */
     public boolean observe(Player player) {
         try {
-            start(player, false, true, false);
+            start(player, false, true, false, VisionRequest.scan());
             return true;
         } catch (LocalizedIOException e) {
             return false;
         }
     }
 
-    private Job start(Player player, boolean debug, boolean ambient, boolean crosshair) throws LocalizedIOException {
+    private Map<UUID, Long> starts(VisionRequest request) {
+        return request.lens() == VisionRequest.Lens.QUICK ? lastQuick : lastStarted;
+    }
+
+    private Job start(Player player, boolean debug, boolean ambient, boolean crosshair, VisionRequest request)
+            throws LocalizedIOException {
         if (closed || !player.isOnline()) {
             throw new LocalizedIOException("vision.cancelled");
         }
         if (!settings.enabled()) {
             throw new LocalizedIOException("vision.disabled");
         }
-        if (!ambient && !crosshair && settings.textured() && !assetsPresent) {
+        if (request.image() && settings.textured() && !assetsPresent && !settings.textureFallback()) {
             throw new LocalizedIOException("vision.assets_missing");
         }
         if (!player.hasPermission("pandagpt.use") || !player.hasPermission("pandagpt.vision")) {
@@ -290,6 +342,11 @@ public final class VisionController implements AutoCloseable {
         }
         if (debug && !player.hasPermission("pandagpt.vision.debug")) {
             throw new LocalizedIOException("vision.no_debug_permission");
+        }
+        long now = clock.millis();
+        Long previous = starts(request).get(player.getUniqueId());
+        if (!ambient && !crosshair && previous != null && now - previous < request.cooldown(settings)) {
+            throw new LocalizedIOException("vision.cooldown");
         }
         Job existing = jobs.get(player.getUniqueId());
         if (!ambient && existing != null && existing.ambient) {
@@ -302,26 +359,29 @@ public final class VisionController implements AutoCloseable {
         if (jobs.containsKey(player.getUniqueId()) || jobs.size() >= settings.maxCaptures()) {
             throw new LocalizedIOException("vision.busy");
         }
-        long now = clock.millis();
-        Long previous = lastStarted.get(player.getUniqueId());
-        if (!ambient && !crosshair && previous != null && now - previous < settings.cooldownMillis()) {
-            throw new LocalizedIOException("vision.cooldown");
-        }
         var eye = player.getEyeLocation();
-        Camera camera = new Camera(
-                new Camera.Vec3(eye.getX(), eye.getY(), eye.getZ()),
-                eye.getYaw(),
-                eye.getPitch(),
-                crosshair ? 1 : ambient ? AMBIENT_WIDTH : settings.width(),
-                crosshair ? 1 : ambient ? AMBIENT_HEIGHT : settings.height(),
-                settings.verticalFov());
+        var origin = new Camera.Vec3(eye.getX(), eye.getY(), eye.getZ());
+        Camera camera = ambient || crosshair
+                ? new Camera(
+                        origin,
+                        eye.getYaw(),
+                        eye.getPitch(),
+                        crosshair ? 1 : AMBIENT_WIDTH,
+                        crosshair ? 1 : AMBIENT_HEIGHT,
+                        settings.verticalFov())
+                : request.camera(settings, origin, eye.getYaw(), eye.getPitch(), governor.pressured());
         int viewChunks = Math.max(1, Math.min(player.getClientViewDistance(), player.getSendViewDistance()));
         int range = Math.min(settings.maxDistance(), viewChunks * 16);
         if (ambient) range = Math.min(range, AMBIENT_RANGE);
-        Job job = new Job(player, camera, range, tick, now, debug, ambient, crosshair, perceptionSettings);
+        if (!crosshair && request.lens() == VisionRequest.Lens.QUICK) range = Math.min(range, 48);
+        int layers = request.image() && request.lens() != VisionRequest.Lens.QUICK && !governor.pressured()
+                ? settings.transparentLayers()
+                : 0;
+        Job job = new Job(
+                player, camera, range, tick, now, debug, ambient, crosshair, perceptionSettings, request, layers);
         jobs.put(job.player, job);
         if (!ambient && !crosshair) {
-            lastStarted.put(job.player, now);
+            starts(request).put(job.player, now);
         }
         return job;
     }
@@ -352,6 +412,7 @@ public final class VisionController implements AutoCloseable {
         if (tick % 200 == 0) {
             long now = clock.millis();
             lastStarted.values().removeIf(time -> now - time >= settings.cooldownMillis());
+            lastQuick.values().removeIf(time -> now - time >= settings.quickCooldownMillis());
             movementRetry.values().removeIf(time -> now - time >= settings.cooldownMillis());
         }
         // 空闲时不分配任何临时集合。
@@ -371,7 +432,8 @@ public final class VisionController implements AutoCloseable {
         Map<UUID, Player> players = new HashMap<>();
         for (Job job : List.copyOf(jobs.values())) {
             Player player = plugin.getServer().getPlayer(job.player);
-            if (player == null
+            if ((job.result != null && job.result.isCancelled())
+                    || player == null
                     || !player.isOnline()
                     || !player.hasPermission("pandagpt.use")
                     || !player.hasPermission("pandagpt.vision")) {
@@ -393,7 +455,8 @@ public final class VisionController implements AutoCloseable {
                 continue;
             }
             if (job.rendering == null && (!job.ambient || budget.background())) {
-                job.raycaster.beginTick(tick);
+                job.sentThisTick = player.getSentChunkKeys();
+                job.raycaster.beginTick(tick, job.sentThisTick);
                 active.add(job);
                 players.put(job.player, player);
             }
@@ -441,7 +504,10 @@ public final class VisionController implements AutoCloseable {
                     }
                     job.samples.add(sample);
                     if (sample.kind() == RaySample.Kind.HIT) {
-                        job.hits.add(pack(sample.blockX(), sample.blockY(), sample.blockZ()));
+                        for (RaySample layer = sample;
+                                layer != null && layer.kind() == RaySample.Kind.HIT;
+                                layer = layer.behind())
+                            job.hits.add(pack(layer.blockX(), layer.blockY(), layer.blockZ()));
                         if (job.debug
                                 && index % stride == 0
                                 && job.particles < settings.maxParticles()
@@ -488,7 +554,7 @@ public final class VisionController implements AutoCloseable {
     private int finishSampling(Job job, Player player, TickBudget budget, java.util.Iterator<Job> iterator) {
         int used = 0;
         if (job.survey != null && !job.survey.done() && budget.cell()) {
-            job.survey.step();
+            job.survey.step(job.sentThisTick);
             used++;
         }
         if ((job.survey != null && !job.survey.done()) || !budget.available()) {
@@ -571,7 +637,9 @@ public final class VisionController implements AutoCloseable {
             if (!job.worldId.equals(world)) {
                 continue;
             }
-            if (job.hits.contains(key) || (job.survey != null && job.survey.contains(pos))) {
+            if (job.hits.contains(key)
+                    || (job.trace != null && job.trace.hasHit(pos.x(), pos.y(), pos.z()))
+                    || (job.survey != null && job.survey.contains(pos))) {
                 abort(job, "vision.region_changed");
             }
         }
@@ -586,6 +654,7 @@ public final class VisionController implements AutoCloseable {
 
     private void render(Job job) {
         // 交给渲染线程前释放持有活动方块引用的缓存。
+        job.sentThisTick = Set.of();
         job.raycaster.beginTick(Long.MAX_VALUE);
         SceneRenderer.Frame frame = new SceneRenderer.Frame(
                 job.player,
@@ -609,22 +678,9 @@ public final class VisionController implements AutoCloseable {
                                 frame.pixels(),
                                 job.survey.report(),
                                 job.entities);
-                SceneRenderer.Rendered image = null;
-                if (!job.ambient) {
-                    image = settings.textured()
-                            ? textures.use(t -> SceneRenderer.render(frame, t, observation))
-                            : SceneRenderer.render(frame, null, observation);
-                }
-                if (job.cancelled || closed) {
-                    return;
-                }
-                if (!job.ambient && settings.saveImages()) {
-                    save(job, image);
-                }
-                if (job.cancelled || closed) {
-                    return;
-                }
-                SceneRenderer.Rendered result = image;
+                if (job.cancelled || closed) return;
+                Capture result = job.ambient ? null : capture(job, frame, observation);
+                if (job.cancelled || closed) return;
                 plugin.getServer().getScheduler().runTask(plugin, () -> complete(job, result, observation));
             } catch (IOException | RuntimeException e) {
                 if (job.cancelled || closed) {
@@ -647,11 +703,55 @@ public final class VisionController implements AutoCloseable {
         });
     }
 
+    // All pixel traversal, PNG encoding and base64 work stays on the single render worker.
+    private Capture capture(Job job, SceneRenderer.Frame frame, Observation observation) throws IOException {
+        if (job.localScan) return new Capture("", null, observation, false);
+        var view = job.request.view();
+        var selected = settings.saveImages() ? null : view;
+        var sights = SceneBrief.sights(frame);
+        String summary = SceneBrief.describe(frame, observation, job.request, sights);
+        if (!job.request.image())
+            return new Capture(summary + "\nText-only geometry. No PNG.", null, observation, false);
+        SceneRenderer.Rendered image = null;
+        if (settings.textured() && assetsPresent) {
+            try {
+                image = textures.use(t -> SceneRenderer.render(frame, t, observation, selected));
+            } catch (IOException e) {
+                if (!settings.textureFallback()
+                        || job.cancelled
+                        || Thread.currentThread().isInterrupted()) throw e;
+            }
+        }
+        if (image == null) {
+            if (settings.textured()) {
+                job.usedTextureFallback = true;
+                summary += "\nTexture pack unavailable. Map-color fallback.";
+            }
+            image = SceneRenderer.render(frame, null, observation, selected);
+        }
+        if (job.cancelled || closed) throw new IOException("Cancelled");
+        boolean saved = false;
+        if (settings.saveImages()) {
+            try {
+                save(job, image);
+                saved = true;
+            } catch (IOException e) {
+                if (job.cancelled || Thread.currentThread().isInterrupted()) throw e;
+                plugin.getLogger()
+                        .warning(Lang.console(
+                                "log.vision_render_failed", e.getClass().getSimpleName(), e.getMessage()));
+            }
+        }
+        return new Capture(summary + "\n" + image.legend(view), image.image(view), observation, saved);
+    }
+
     // 元数据最后写入；capture_id 用于区分前后两次采样。
     private void save(Job job, SceneRenderer.Rendered image) throws IOException {
         Path directory = folder.resolve(job.player.toString());
         Files.createDirectories(directory);
         write(job, directory.resolve("color.png"), image.colorPng());
+        write(job, directory.resolve("clean.png"), image.cleanPng());
+        write(job, directory.resolve("spatial.png"), image.spatialPng());
         write(job, directory.resolve("depth.png"), image.depthPng());
         write(job, directory.resolve("labels.png"), image.labelsPng());
         write(job, directory.resolve("metadata.json"), image.metadata().getBytes(StandardCharsets.UTF_8));
@@ -678,11 +778,12 @@ public final class VisionController implements AutoCloseable {
     }
 
     // 主线程回调：再次核对玩家、世界与视角，过期画面绝不发送给模型。
-    private void complete(Job job, SceneRenderer.Rendered image, Observation observation) {
+    private void complete(Job job, Capture capture, Observation observation) {
         if (closed || job.cancelled || jobs.get(job.player) != job) {
             return;
         }
         jobs.remove(job.player);
+        if (job.result != null && job.result.isCancelled()) return;
         Player player = plugin.getServer().getPlayer(job.player);
         if (player == null
                 || !player.isOnline()
@@ -699,10 +800,17 @@ public final class VisionController implements AutoCloseable {
             return;
         }
         if (perception != null && observation != null) {
-            perception.accept(player, observation);
+            if (job.ambient) perception.accept(player, observation);
+            else if (job.localScan) perception.acceptScan(player, observation);
+            else perception.accept(player, observation, true);
         }
         if (job.result != null) {
-            job.result.complete(new Capture(image.summary(), image.image(), observation, settings.saveImages()));
+            completed++;
+            lastCaptureTicks = tick - job.startedTick;
+            if (job.request.lens() == VisionRequest.Lens.QUICK) quickScans++;
+            if (capture.image() == null) geometryOnly++;
+            if (job.usedTextureFallback) fallbackImages++;
+            job.result.complete(capture);
         }
     }
 
@@ -713,16 +821,17 @@ public final class VisionController implements AutoCloseable {
     }
 
     private void fail(Job job, String key) {
-        if (job.result != null) {
+        if (job.result != null && !job.result.isDone()) {
             // 一次冷却窗口只返还一次因视角变化而中止的完整观察，避免无限重试。
             if (!job.crosshair && (key.equals("vision.moved") || key.equals("vision.view_changed"))) {
                 long now = clock.millis();
                 Long previous = movementRetry.get(job.player);
                 if (previous == null || now - previous >= settings.cooldownMillis()) {
                     movementRetry.put(job.player, now);
-                    lastStarted.remove(job.player);
+                    starts(job.request).remove(job.player);
                 }
             }
+            failed++;
             job.result.completeExceptionally(new LocalizedIOException(key));
         }
     }
@@ -752,7 +861,9 @@ public final class VisionController implements AutoCloseable {
                 + settings.height() + ", " + governor.status() + ", block_reads=" + blockReads + ", cache_hits="
                 + cacheHits + ", cell_limit=" + cellLimit + ", render_queue="
                 + renderer.getQueue().size()
-                + ", textures=" + settings.textured() + ", assets_present=" + assetsPresent;
+                + ", textures=" + settings.textured() + ", assets_present=" + assetsPresent + ", completed=" + completed
+                + ", quick=" + quickScans + ", geometry_only=" + geometryOnly + ", texture_fallbacks=" + fallbackImages
+                + ", failed=" + failed + ", last_capture_ticks=" + lastCaptureTicks;
     }
 
     @Override
