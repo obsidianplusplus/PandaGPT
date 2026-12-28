@@ -123,7 +123,10 @@ class AgentExperienceTest {
                 .register(PlanningTools.create(plugin))
                 .register(FieldTools.create(plugin))
                 .register(EngineeringTools.create())
-                .register(PlayerWorkbenchTools.create(plugin));
+                .register(PlayerWorkbenchTools.create(plugin))
+                .register(InsightTools.create(plugin))
+                .register(SightTools.create(plugin))
+                .register(ProjectTools.create());
         service = new AssistantService(
                 plugin,
                 settings,
@@ -694,6 +697,20 @@ class AgentExperienceTest {
         assertTrue(report.contains("Absent: economy"), report);
         when(p.hasPermission("pandagpt.use")).thenReturn(false);
         assertEquals("Blocked: pandagpt.use", service.integrationStatus(p));
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
+    void plannerAndReleaseSearchStayLocal() throws Exception {
+        start(r -> new AiResponse("unexpected"), false);
+        ask("试算 循环赛赛程量 9 3 12");
+        assertTrue(said().contains("216"), said());
+        ask("calc plot_chunks -17 -2 17 35");
+        assertTrue(said().contains("16"), said());
+        ask("试算 循环赛赛程量 9 0 12");
+        assertTrue(said().contains("…"), said());
+        ask("功能 新增");
+        assertTrue(said().contains("第 1/"), said());
         assertTrue(requests.isEmpty());
     }
 

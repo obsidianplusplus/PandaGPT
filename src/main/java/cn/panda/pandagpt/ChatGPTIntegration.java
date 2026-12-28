@@ -10,6 +10,7 @@ import cn.panda.pandagpt.agent.tools.EngineeringTools;
 import cn.panda.pandagpt.agent.tools.ExpeditionTools;
 import cn.panda.pandagpt.agent.tools.FieldTools;
 import cn.panda.pandagpt.agent.tools.GoalTools;
+import cn.panda.pandagpt.agent.tools.InsightTools;
 import cn.panda.pandagpt.agent.tools.InspectTools;
 import cn.panda.pandagpt.agent.tools.JournalTools;
 import cn.panda.pandagpt.agent.tools.MemoryTools;
@@ -17,9 +18,11 @@ import cn.panda.pandagpt.agent.tools.NavigationTools;
 import cn.panda.pandagpt.agent.tools.PlaceTools;
 import cn.panda.pandagpt.agent.tools.PlanningTools;
 import cn.panda.pandagpt.agent.tools.PlayerWorkbenchTools;
+import cn.panda.pandagpt.agent.tools.ProjectTools;
 import cn.panda.pandagpt.agent.tools.ReminderTools;
 import cn.panda.pandagpt.agent.tools.RuntimeTools;
 import cn.panda.pandagpt.agent.tools.SceneTools;
+import cn.panda.pandagpt.agent.tools.SightTools;
 import cn.panda.pandagpt.agent.tools.VisionTools;
 import cn.panda.pandagpt.agent.tools.WorldTools;
 import cn.panda.pandagpt.ai.HttpAiProvider;
@@ -253,7 +256,10 @@ public final class ChatGPTIntegration extends JavaPlugin {
                 .register(PlanningTools.create(this))
                 .register(FieldTools.create(this))
                 .register(EngineeringTools.create())
-                .register(PlayerWorkbenchTools.create(this));
+                .register(PlayerWorkbenchTools.create(this))
+                .register(InsightTools.create(this))
+                .register(SightTools.create(this))
+                .register(ProjectTools.create());
         for (Integration integration : detected.active()) {
             registry.register(
                     Integrations.bind(getServer().getPluginManager(), integration.id(), integration.tools(this)));

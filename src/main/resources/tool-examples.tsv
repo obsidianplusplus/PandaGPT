@@ -1,3 +1,263 @@
+pack_density	哪些材料占了我最多的格子？	Which materials occupy most of my storage slots?	背包占用 格子占比
+stack_conflicts	为什么背包里的圆石不能放在一起？	Which of my cobblestone stacks differ in metadata?	堆叠冲突 无法叠加
+withdraw_plan	留 20 个铁锭，另外拿 40 个应该从哪几格取？	Take 40 iron ingots but leave 20. Which slots should I use?	取货 保留数量
+quick_refill	快捷栏的物品怎么从背包补满？	Which storage stacks can top up my hotbar?	补充快捷栏
+cargo_sort	快捷栏不动，背包按数量排如何摆放？	Sort my backpack by amount while keeping my hotbar intact	排序格子
+bundle_manifest	这只收纳袋里各种物品各有多少？	Count the contents of my held bundle by item	束口袋 数量
+box_manifest	我手里的潜影盒装了哪些材料？	What materials are inside my carried shulker box?	盒子清单
+palette_coverage	想收集全套羊毛还缺哪些颜色？	Which wool colors am I missing for a complete palette?	染料 色卡
+beacon_base	我的矿物方块够搭四层信标底座吗？	Can I build a four-tier beacon base from my stock?	信标金字塔
+conduit_frame	我离潮涌核心的最小框架和满框架差多少海晶石？	Do I have enough blocks to build a full conduit frame?	海晶灯 鹦鹉螺壳
+library_budget	做 15 个书架还差多少纸、皮革和木板？	How many more supplies do I need for 15 bookshelves?	附魔室
+brewing_charge	酿造 12 瓶药水，每批三步要几份烈焰粉作燃料？	Fuel for 12 bottles with three brewing stages per batch?	药水批次
+portal_supply	内径 4×5 的下界门，我的黑曜石够吗，能点火吗？	Do I have obsidian and ignition items for a 4 by 5 Nether portal interior?	地狱门备料
+eye_supply	末地门已填 3 个眼，再留两个备用，材料够吗？	Three end portal sockets are filled. Can I cover the rest plus two spare eyes?	末地传送门
+armor_kit	铁甲还缺哪件，有几套备用的？	Which iron armor pieces are missing and how many spare sets do I have?	盔甲整套
+lifesaver_stock	我手上真的拿着能保命的图腾吗，还有几个备用？	Is a death-protection item in either hand or only in storage?	不死图腾
+mining_component	这把工具的基础挖掘速度和采集规则怎样？	Inspect my mining tool speed, drop rules and durability cost per block	挖掘组件
+weapon_traits	这把长矛的冲刺攻击和穿透参数是什么？	Inspect the kinetic and piercing traits of this spear	攻击距离 动能
+guard_rules	这面盾格挡要多久生效，角度多大？	What are this shield's blocking delay and coverage angles?	盾牌
+equip_fit	这件装备穿在哪，能由发射器装备吗？	Where does this item equip and can it be dispensed onto me?	可穿戴
+repair_inputs	这件装备用什么材料修理，之前的铁砧惩罚是多少？	Which repair ingredients work for this and what is the prior work value?	铁砧费用
+modifier_list	手上这把武器在哪些槽位有属性加成？	Show this item's attribute bonuses by slot group	属性加成
+enchant_profile	我带的哪些物品基础附魔能力较高？	Rank my carried items by base enchantability	附魔潜力
+consume_profile	吃手里这件东西需要多久，会剩容器吗？	How long to consume this item and what container remains?	进食时长
+banner_design	这个旗帜的底色和图案叠放顺序是什么？	List banner pattern layers in order	旗帜复刻
+armor_trims	我带了哪些锻造纹饰，分别用的什么材料？	Catalog my carried armor trim patterns and materials	盔甲花纹
+pot_motifs	这只饰纹陶罐四个面各是什么陶片？	Which ingredients decorate each side of my carried pot?	陶片
+book_copy	这本书是第几代，还能复制吗？	What generation is this book and can it be copied again?	签名书
+model_layers	自定义物品模型的颜色和浮点参数有几项？	Inspect custom model parameter counts and tooltip flags	材质包诊断
+firework_palette	这枚烟花的形状、配色和渐变怎么搭配的？	What colors, fade and shapes does my firework use?	烟火之星
+map_copies	我带的几张地图其实是同一张的副本？	How many duplicate filled maps do I carry?	地图编号
+disc_library	我有几张不同的唱片，每张听一次共多久？	How long are all my distinct jukebox tracks together?	唱片收藏
+regen_diagnosis	饱食度看着还行，为什么我不自动回血？	Why has my natural regeneration stopped?	自然恢复
+reach_check	离我 5 格的方块和实体都在交互距离内吗？	Are block and entity interactions within my five-block reach?	互动范围
+fall_exposure	从 8 格高掉落超出我的安全距离多少？	How far beyond my safe fall threshold is an eight-block drop?	摔伤风险
+hurt_window	我刚挨打的受伤保护还剩几刻，身上有几支箭？	Check my post-hit protection ticks and embedded arrows	受击计时
+use_progress	我现在举着什么，持续使用了多久？	Which hand is actively using an item and for how long?	举手 蓄力时间
+pose_fit	按当前姿态能过宽 16 高 24 个十六分之一格的洞吗？	Does my current pose fit a 16 by 24 opening measured in sixteenths?	碰撞箱尺寸
+warden_alarm	我的监守者警告等级和冷却怎么样？	Check my Warden warning level and cooldown	幽匿尖啸体
+underwater_work	我在水下为什么挖得特别慢？	Why am I mining so slowly underwater?	水下作业
+locator_bounds	定位栏为什么看不到人，我收发范围各多少？	Diagnose my locator bar send and receive ranges	定位栏
+render_budget	我的客户端和服务端视距差多少，实际收到多少区块？	Compare client and server view distances and sent chunks	加载距离
+respawn_policy	我死后会保留背包吗，重生和珍珠有什么规则？	Check keep inventory, respawn and pearl rules on death	死亡规则
+blast_policy	TNT 和生物爆炸的掉落衰减一样吗？	Compare how TNT and mob explosions decay drops	爆炸损耗
+farm_limits	农场效率不正常，这里的随机刻和挤压上限是多少？	Check random ticks, cramming and farm constraints	随机刻速度
+portal_wait	下界门怎么进不去，我有传送冷却吗？	Check my Nether portal cooldown and entry delay rules	下界门延迟
+spawn_policy	刷怪塔没产出，是刷怪或掉落被关了吗？	Are spawners, monster spawns or drops disabled here?	刷怪笼
+weather_cycle	天气会自己变化吗，我看到的天气是否被单独改过？	Will the weather cycle and do I have a personal override?	下雨计时
+sleep_vote	这个世界有 7 人参与睡眠投票，需要几人上床？	How many sleepers are needed for seven eligible players?	睡眠比例
+damage_rules	这里有溺水、冻伤、虚空和火焰伤害吗？	Which environmental hazards and PvP damage are enabled?	溺水摔伤
+transport_mix	哪种坐骑和载具带我走得最远？	Rank my vehicles and gliding by lifetime distance	骑乘统计
+station_history	哪些工作站我用得最多？	Which workstations have I interacted with most often?	工作台交互
+raid_ledger	我参与获胜和触发的袭击各有几次？	How many raids have I won or triggered?	灾厄村民战绩
+damage_ledger	我的盾牌格挡、吸收和抗性累计抵消了多少伤害？	Compare my lifetime shield, absorption and resistance counters	减伤记录
+trade_conversion	平均每次和村民交谈会交易几次？	What is my average number of trades per villager talk?	村民交易比
+harvest_profile	合并深层矿石以后我挖得最多的是哪种矿？	Rank mined ores after grouping deepslate variants	挖矿排行
+milestone_gap	距离累计钓到 500 条鱼还差多少？	How far am I from a lifetime 500 fish milestone?	统计目标
+survival_streak	我多久没死、多久没休息过了？	Compare time since my last death and rest	不死时长
+advancement_branches	我每条进度树分别完成了多少？	Compare completion across my advancement trees	进度分支
+recent_unlocks	最近完成的 5 个进度是哪几个？	List my five most recent advancement completions	近期成就
+criterion_groups	story/mine_stone 的完成条件有几组，哪些可任选？	Which criteria are alternatives for story/mine_stone?	进度任选
+advancement_tree	story/mine_stone 在进度树的哪个位置，后面接什么？	Show ancestors and children of story/mine_stone	父子进度
+challenge_totals	普通进度、目标、挑战分别完成多少，还有哪些挑战？	Compare my advancement frame counts and unfinished challenges	挑战总数
+recipe_unlock	工作台配方 minecraft:crafting_table 在我的配方书里解锁了吗？	Is minecraft:crafting_table discovered in my recipe book?	配方书
+plot_chunks	建筑从 X-17 Z-2 到 X17 Z35 一共跨几个区块？	How many chunks cover the rectangle from -17 -2 to 17 35?	区块覆盖 site layout
+grid_snap	从 3 开始每隔 16 格，离 -31 最近的轴线在哪？	Snap -31 to a grid starting at 3 spaced every 16 blocks	网格对齐 site layout
+rotate_offset	图纸往东 12 往北 4 的点顺时针转九十度在哪？	Rotate offset 12 east 4 north clockwise by 90 degrees	图纸旋转 site layout
+mirror_build	以 2 4 为中心，9 12 沿正对角线镜像到哪？	Reflect 9 12 across the positive diagonal through 2 4	镜像复制 site layout
+laser_angles	从眼睛往东 24 往上 8 往北 16，要转到什么俯仰角？	What yaw and pitch point to an offset of 24 8 -16 from my eyes?	视角校准 site layout
+bearing_intersection	从 0 0 朝 -45 度和 100 0 朝 45 度，两条视线交在哪？	Intersect bearings -45 from 0 0 and 45 from 100 0	两线交会 site layout
+grade_profile	24 格的路抬高 7 格，每格路面高度怎么排？	Distribute a rise of 7 over 24 horizontal blocks	坡道标高 site layout
+diagonal_path	从原点往东 17 往南 6，给一条逐格像素斜线	Give pixel offsets for a line 17 east and 6 south	像素斜线 site layout
+road_crossing	61 乘 5 和 44 乘 3 两条路垂直交叉共要多少路面？	How much paving for a 61 by 5 road crossing a 44 by 3 road?	直角道路并集 site layout
+bridge_piers	桥长 73 格，墩距最多 12，每墩截面 4 高 8，怎么布点？	Lay out piers across 73 blocks with a maximum gap of 12 and 4 by 8 blocks per pier	桥墩布点 site layout
+square_check	30 乘 40 的地基，对角线 50 和 49.7 格，误差在 0.1 格内吗？	Check diagonals 50 and 49.7 against a 30 by 40 plan within 0.1 blocks	矩形验方 site layout
+cylinder_shell	半径 8 高 12 厚 2 的圆筒两端封口需要多少方块？	Price an 8 radius 12 tall cylinder with thickness 2 and two closed ends	圆筒墙体 shape studio
+sphere_shell	半径 9 厚度 1 的完整球壳分层怎么做？	Count a full sphere of radius 9 with a one-block shell	整球壳体 shape studio
+ellipse_rows	横半轴 12 纵半轴 7 的椭圆每行要几格？	List ellipse row widths with semi-axes 12 and 7	椭圆行宽 shape studio
+pyramid_layers	底边 29 每层缩进 2 格的方金字塔要多少实心和空心材料？	Compare solid and rim-only 29 wide pyramids inset by two per course	金字塔分层 shape studio
+arch_profile	跨度 16 拱高 7 纵深 3 的抛物线拱怎么放样？	Design a parabolic arch 16 across, 7 high and 3 deep	抛物拱线 shape studio
+spiral_stair	围绕中心半径 2 造 25 格高方螺旋楼梯，第一圈怎么走？	Plan a square spiral stair of radius 2 rising 25 blocks	方形螺旋梯 shape studio
+hip_roof	11 乘 19 的四坡屋顶要多少檐角和屋脊方块？	Count hip roof corner positions and ridge blocks for 11 by 19	四坡屋顶 shape studio
+pixel_polygon	外接圆半径 13 的正八边形顶点怎么定，第一点向北？	Mark a regular octagon with radius 13 starting north	正多边形顶点 shape studio
+checker_tiles	23 乘 18 的地面铺 4 格双色棋盘纹，黑白各多少？	How many blocks per color for a 23 by 18 checkerboard of 4 by 4 tiles?	双色格纹 shape studio
+window_bays	39 乘 7 的墙，两侧留 2 格，窗宽 4 高 3 间隔 2，最多几扇？	Fit 4 by 3 windows in a 39 by 7 wall with gaps and margins of two	窗洞排版 shape studio
+excavate_pit	开挖 19 乘 24 深 9 的坑，挖多少，内衬地板四壁要多少？	Excavate a 19 by 24 pit nine deep and line the inside	基坑土方 shape studio
+line_bottleneck	每分钟输入 240，4 台各处理 45，出口 150，哪里堵？	Locate the bottleneck at 240 input, four machines at 45 and 150 output per minute	瓶颈诊断 supply line
+feed_buffer	每分钟来 96 件，停机 8 分钟，恢复后每分钟处理 160，按 64 堆叠留几格？	Buffer 96 items per minute during eight minutes down, then drain at 160 with stacks of 64	停机缓冲 supply line
+parallel_furnaces	385 件均分 8 个炉，每件 10 秒一煤烧 8 个，多久烧好用多少煤？	Split 385 items among eight furnaces at 10 seconds each and eight items per fuel	熔炉并行排产 supply line
+nested_cargo	12000 个物品每组 64，背包空 22 格最少带几个潜影盒才能一次拿走？	Carry 12000 items in stacks of 64 with 22 free slots using as few shulkers as possible	潜影盒运输 supply line
+round_trip_time	2300 件每趟 576，去 120 秒回 90 秒装卸 30 秒，最后不回程要多久？	Time 2300 units at 576 per trip, 120s out, 90s back and 30s handling with no final return	运输工时 supply line
+reorder_level	存货 430，每分钟用 25，补货要 14 分钟，安全量 120 每批 64，现在该补吗？	Check 430 stock at 25 per minute with a 14 minute lead, 120 safety and batches of 64	库存预警线 supply line
+cascade_craft	要 47 件成品，每 3 个部件做 4 件，已有 7 个部件，5 原料做 6 部件，还要多少原料？	Plan 47 finished items at 3 parts to 4 outputs with 7 parts on hand and 5 raw per 6 parts	两级合成反推 supply line
+recipe_mix	甲有 80 乙有 95，每次 7 甲 4 乙做 3 件，最多做几件，下一批还缺什么？	Maximize batches with 80 A and 95 B at 7 A plus 4 B per three products	双原料配平 supply line
+reserve_yield	交付 600 另留 64，按损耗百分之 12 保守准备多少？	How much input for 600 kept plus 64 reserve with 12 percent loss?	损耗备料 supply line
+storage_partition	三类货各有 900、72、114，分别按 64、16、1 堆叠，27 格分仓比混装多几个箱？	Compare segregated and mixed 27-slot storage for 900 stack-64, 72 stack-16 and 114 singles	分仓预算 supply line
+unit_offer	买够 90 个，16 个卖 30 和 64 个卖 105 哪种整包更省？	Buy 90 items using either 16 for 30 or 64 for 105, which pure deal is cheaper?	整包比价 market plans
+mixed_offer	买够 90 个，16 个 30 和 64 个 105 混着怎么买最省？	Find the cheapest mix of 16 for 30 and 64 for 105 for at least 90 items	混合采购优化 market plans
+commission_quote	成交额 1350，手续费百分之 6 向上取整，另扣 10，实际到手多少？	Net proceeds on 1350 with a six percent rounded-up fee and 10 flat cost	手续费结算 market plans
+break_even	开店花 5200，每件成本 32 售价 48，卖多少回本？	Recover a 5200 setup cost at 32 cost and 48 sale price per item	开店回本 market plans
+loot_split	271 份战利品留 30 给公会，7 个人怎么公平分？	Split 271 drops seven ways after reserving 30 for the guild	队伍战利品分配 market plans
+weighted_shares	101 金币按贡献 5 比 3 比 2 分，尾数怎么分？	Divide 101 coins by contribution weights 5 to 3 to 2	贡献分红 market plans
+event_teams	29 人参加，每队 4 到 6 人，怎么分队最均衡？	Partition 29 players into groups of four to six with fewest teams	组队平衡 market plans
+round_robin	9 支队单循环，3 个场地每场 12 分钟，每轮打完再下一轮要多久？	Schedule nine teams round-robin on three arenas at twelve minutes per match	循环赛赛程量 market plans
+drop_probability	掉率万分之 125，独立打 200 次至少出一个的概率多少？	Chance of one or more drops in 200 attempts at 125 per 10000	掉落概率 market plans
+attempt_budget	每次万分之 50 的掉率，达到百分之 95 把握要多少次？	How many independent tries at 50 per 10000 for a 95 percent chance?	目标把握次数 market plans
+container_signal	27 格箱子每格能放 64，现有 648 个同类物品，比较器读数是多少？	Comparator output for 648 identical items at stack size 64 in 27 slots	容器信号 timing lab
+sorter_threshold	五格漏斗按 64 堆叠，四个占位物，信号到 3 最少要几个目标物？	At stack size 64 with four fillers in five slots, when does strength hit three?	分拣阈值 timing lab
+clock_alignment	甲每 12 刻从第 3 刻触发，乙每 20 刻从第 7 刻触发，何时同时亮？	When do clocks with periods 12 and 20 and offsets 3 and 7 coincide?	时钟交会 timing lab
+pulse_train	亮 4 刻灭 7 刻，从刚亮开始 83 刻里亮多久，启动几次？	Count activations and high ticks in 83 ticks of 4 on and 7 off	脉冲工作量 timing lab
+binary_panel	用八盏灯显示 173，哪些位需要点亮？	Which bits light up on an eight-lamp display of 173?	二进制灯板 timing lab
+crop_stage	对着这株小麦看现在能收了吗？	Is the crop I am aiming at fully grown?	核对年龄、上限和剩余生长阶段。最大阶段不能保证掉落或丰收
+soil_moisture	这块耕地干了吗，还差几级水分？	Is this farmland hydrated?	对比水分与上限，算缺口。不能断言水源位置
+hive_harvest	眼前的蜂箱可以取蜜了吗？	Is this hive ready to harvest honey?	核对蜜量、上限和出口方向。不查内部蜜蜂或采集安全性
+compost_stage	这个堆肥桶现在能取骨粉吗？	Can I collect bone meal from this composter now?	区分填充、等待完成与可取出状态，剩余等级不能换算成投入物品数
+sapling_stage	这棵树苗发芽到哪个阶段了？	Which growth stage is this sapling at?	读取发芽阶段与上限。生长空间和下一次随机刻未知
+leaf_decay	这片树叶是永久的还是可能消失？	Will these leaves decay without support?	读取持久标记、距离与最大距离，用非持久且达到上限作为风险条件
+egg_hatch	这堆海龟蛋有几颗，裂到哪一步了？	How many eggs and what hatch stage am I seeing?	裂纹等级和上限。海龟蛋额外统计数量，不预测孵出时间
+ghast_hydration	这个干幽灵泡水进度如何？	How hydrated is this dried ghast block?	读取含水标志、水合等级与阶段缺口，无法推算精确时间
+pickle_light	这簇海泡菜能再放几颗，为什么不亮？	How many more sea pickles fit and are they lit?	比较簇容量、含水与当前发光值，不读取相邻方块
+wire_topology	这根红石粉接了哪几面，有信号吗？	Which ways does this dust connect and is it powered?	逐面列出爬升、平接和断开，附本格信号值。无法定位远端电源
+repeater_state	这个中继器被锁住了吗，档位是多少？	Is this repeater locked and what delay is set?	读取锁定、朝向、通电与延迟，同时换算游戏刻
+comparator_mode	这只比较器现在是比较还是减法模式？	Is this comparator in subtract mode?	读取模式、朝向与通电标志，输出强度须另行测量
+piston_state	这个活塞是粘性的吗，正在伸出吗？	Is this piston sticky and extended?	辨认普通或黏性底座，核对伸出状态、方向和推向的坐标
+hopper_flow	这个漏斗被锁了吗，物品往哪里走？	Is this hopper enabled and where does it feed?	给出是否启用与输出端坐标，无法判断目标容器容量
+crafter_cycle	这个合成器已经触发了吗，出料面在哪？	Is this crafter triggered or crafting and how is it oriented?	区分触发与合成标志，给出方向组合。不会读取九宫格
+detector_output	这个阳光探测器反相了吗，输出几格？	Is this daylight sensor inverted and what does it output?	读反转标志、强度与上限，无法预测下一时刻天气
+tripwire_alarm	这条绊线还连着吗，有没有解除？	Is this tripwire attached, armed or active?	核对连接、解除与通电状态，列出连接面
+bulb_latch	铜灯为什么断电后还亮着？	Is this copper bulb latched on after a pulse?	分别读取输入和亮灯状态，检测无电常亮的锁存情形
+sensor_phase	这个幽匿感测体在冷却还是接收振动？	Is this sculk sensor listening or on cooldown?	读取阶段、信号值和含水状态，不追踪振动来源
+dispenser_pulse	这个发射器有触发信号吗，会朝哪发射？	Check this dispenser trigger and launch face	读取触发标志及出口方向与坐标，不查内部物品
+rail_junction	这段铁轨是转弯还是上坡，有供电吗？	Is this rail a slope or bend and is it powered?	按形状区分坡道、弯道和直线。只有支持通电状态的轨道才报告电源
+mining_fit	手里这把工具适合挖准星的方块吗？	Is my current tool a good match for this block?	核对方块是否要求正确工具、主手是否适合、在当前条件下的名义破坏刻数。保护和实际掉落未知
+push_reaction	活塞能推动我指着的这个方块吗？	How does this material react to a piston?	读取方块自身移动反应和可替换性，未模拟整条推动链或世界限制
+mount_faces	这块方块哪几面能提供支撑？	Which faces of this block provide full or central support?	对六个面分别测试完整、中心和刚性支撑，不代替具体放置规则
+collision_fit	这个方块的碰撞箱多高，能穿过去吗？	Measure the collision bounds of this block	返回局部碰撞盒数量、最高点和可穿过标记。复杂形状仅列前八个盒子
+block_lighting	这个方块自己发光还是靠附近照亮的？	Does this block emit light or receive it?	对比发光值、天空光、方块光和总光照，不作为刷怪判定
+water_state	这里是水源、流水还是含水方块？	Is this a source, flowing fluid or waterlogged block?	命中首个流体表面或方块，液体等级零为源。区分下落、流动与含水
+scaffold_reach	脚手架还能悬挑几格才到支撑上限？	How much support distance remains on this scaffolding?	读取距离与最大距离，计算达到上限前的余量。新增支点会改变结果
+stair_joint	为什么这块楼梯拐弯了，是内角还是外角？	Is this stair an inner or outer corner?	读取朝向、上半或下半、转角形状与含水标志
+slab_pair	这是上半砖还是双层台阶，里面有水吗？	Can I complete this slab pair and is it waterlogged?	区分上下半块与双层，输出是否还有半格。未检查玩家材料
+door_hinge	这个门的铰链在哪边，是红石开的吗？	Which side is the hinge and is this door powered?	读取铰链侧、朝向、上下半部、开关和当下供电。无法确定最后操作者
+wall_posts	这段墙为什么有柱子，哪面是高墙？	Which wall sides are tall and is a post present?	读取四面高低连接及中心柱，不预言邻格修改后的形状
+snow_depth	这层雪有多厚，再铺几层到上限？	How many snow layers are left to stack?	当前层数、上限、层数缺口和标称可见高度，不等于碰撞高度
+trial_phase	眼前的试炼刷怪笼是哪个阶段，不祥吗？	What phase and omen state is this trial spawner in?	读试炼进度和不祥标志，无法预测掉落、刷怪数量或冷却结束时间
+vault_key_match	眼前宝库要普通钥匙还是不祥钥匙，我主手对吗？	Does my held key match this vault type?	按不祥标志比较原版钥匙材质和主手物品，不读取玩家领取记录
+shrieker_risk	这个幽匿尖啸体能召唤监守者吗？	Can this sculk shrieker summon a warden?	核查召唤资格、尖啸和含水标志，未读取个人警告次数
+anchor_fuel	这个重生锚还有多少格充能，这里能用吗？	How many charges remain and does this dimension support anchors?	检查维度允许标志和充能缺口，未操作重生点，禁止建议在不支持的维度右键
+frame_eye	我指着的末地门框已经放眼了吗，朝哪里？	Does this end portal frame have an eye and which way does it face?	只核对当前框架的朝向和末影之眼，不能证明整圈已激活
+brush_progress	这块可疑的沙子刷到哪个阶段了？	How far along is brushing this suspicious block?	给出可见刷扫阶段、上限和差值，无法得知隐藏物品
+campfire_smoke	这堆营火有信号烟吗，熄灭没有？	Is this campfire lit and producing signal smoke?	核查点燃、含水和信号火标志。未判断蜂箱是否被烟覆盖
+bed_safety	眼前这张床有人用吗，这个维度睡觉危险吗？	Is the targeted bed occupied and is this a bed-safe dimension?	区分维度支持、占用、床头与床尾。不能保证夜晚条件或周围安全
+brewing_slots	酿造台还空几个瓶位，是哪几个？	Which brewing stand bottle positions are still free?	按外观计算可见瓶位和空位，编号从 1 开始。不读药水配方
+shelf_spaces	这个雕纹书架还可以插几本书？	Show free slots on this chiseled bookshelf	返回已占用和空闲的可见槽位序号，不读书名和内容
+cake_portions	这块蛋糕还够吃几口？	How many slices remain in this cake?	按消耗次数上限加一计算总口数和剩余口数
+candle_cluster	这格蜡烛能再放几根，实际发光多少？	How many more candles fit here and what light do they emit?	核对数量、余位、点亮、含水与发光值
+lectern_readout	这个讲台放了书吗，现在有红石脉冲吗？	Is the lectern occupied and pulsing?	读放书、通电和朝向标志。不会打开书或读取页码
+bell_mount	这口钟怎么固定的，当前有供电吗？	How is this bell mounted and is it powered?	核对挂载方式、方向和供电标志。无法推断最近敲钟者
+animal_breeding	这只动物现在能繁殖吗，还要等多久？	Is this animal ready to breed and is it still growing?	读取年龄、锁定、繁育与求爱状态。年龄正值通常是冷却，负值通常是成长等待
+animal_food	我手里这两种食物哪一个能让它繁殖？	Will either held item work as breeding food for this animal?	逐手检查动物是否接受该物品作为繁殖食物，不投喂
+pet_bond	这是我驯服的宠物吗，正在坐下吗？	Is this my own tamed pet and is it sitting?	只比较与本人是否关联，隐藏主人标识，坐姿只对支持的动物报告
+sheep_wool	这只羊是什么颜色，能剪羊毛了吗？	What wool color is this sheep and is it ready to shear?	按毛色、成年和已剪毛标志判断外观状态
+bee_return	这只蜜蜂采到花蜜了吗，会不会攻击我？	Has this bee collected nectar and is it angry?	核查花蜜、蜇刺与愤怒刻，未读取蜂巢位置
+goat_horns	这只山羊还剩哪边的角，是尖叫山羊吗？	Which horns remain on this goat and is it screaming?	分别核对双角、尖叫变种和成长状态
+llama_cargo	这只羊驼挂箱后能装多少格，在驼队吗？	How many chest slots could this llama carry and is it in a caravan?	按力量乘三估算载货槽，不读取箱内物品
+turtle_nesting	这只海龟正在回家还是准备下蛋？	Is this turtle carrying eggs or returning home?	核查有蛋、回家和产卵标志，隐藏巢址
+wolf_mood	这只狼是湿的还是在生气，正在盯我吗？	Is this wolf wet, angry or targeting me?	核查潮湿、愤怒和自身是否成为目标，无法预测下一次攻击
+mob_focus	准星这只怪仇恨在我身上吗？	Is this mob currently targeting me?	仅说明是否盯着本人、是否警觉及是否有攻击性，不返回其他目标身份
+mob_vitals	这只怪还剩多少血，正在着火或冻伤吗？	How much health does this creature have and is it burning or freezing?	读取非玩家生物当前血量、吸收量与火焰、冻结刻。只反映当前瞬间
+creeper_fuse	这只苦力怕是闪电变异的吗，正在倒计时吗？	Check this creeper for charge, fuse progress and blast radius	读取强化、点燃、引信进度与设定半径。延迟和插件会影响危险，勿依赖倒计时躲避
+villager_career	这个村民什么职业等级，今天补过几次货了？	Show this villager's career, level and restocks today	读取职业、等级、经验和今日补货次数，不判断工作站是否可达
+zombie_cure	这个僵尸村民在治疗吗，转化还剩多少刻？	Is this zombie villager being cured and how many conversion ticks remain?	先查转化状态，再读剩余刻，不读取施救者
+allay_duplicate	这个悦灵在跳舞吗，复制冷却好了吗？	Is the allay dancing and off duplication cooldown?	核查跳舞、可复制与冷却刻，未消耗物品
+piglin_conversion	眼前的猪灵会僵尸化吗，在转化吗？	Is this piglin immune to zombification or converting?	核查免疫与转化，仅转化时读取计时。未更改所在维度
+golem_condition	这个铁傀儡是玩家造的吗，受伤了吗？	Is this iron golem player-built and how much health is missing?	核查玩家创建标志并用最大生命属性计算缺口，不识别建造者
+entity_opening	这只生物当前的体型能穿过我留的门洞吗？	What opening dimensions would fit this entity's current hitbox?	给出碰撞箱尺寸和静态最小整数空间，不判断寻路、乘客和移动姿势
+huskclaims_here	脚下的 HuskClaims 地是子领地吗，归我吗？	Is this a HuskClaims child claim and do I own it?	领地归属 子领地
+huskclaims_blocks	我还有多少 HuskClaims 圈地块？	How many HuskClaims blocks do I have?	剩余圈地额度
+huskhomes_limits	HuskHomes 最多能设几个家，几个免费？	How many HuskHomes homes can I set, free or public?	住宅额度 免费家 公共家
+huskhomes_warmup	我还在等 HuskHomes 传送预热吗？	Am I warming up for a HuskHomes teleport?	传送等待 传送读条
+husktowns_plot	我脚下是哪个 HuskTowns 城镇的地块，我能管理这块吗？	Which HuskTowns plot is here and am I a plot manager?	城镇地块 地块管理
+husktowns_membership	我在 HuskTowns 是什么职务，城镇几级了？	What is my HuskTowns role and town level?	城镇官职 城镇等级
+husktowns_modes	HuskTowns 在自动圈地吗，我打开城镇聊天了吗？	Which HuskTowns auto-claim and town chat settings are on?	城镇频道 自动圈地
+residence_here	这里的 Residence 领地叫什么，是我的吗？	Which Residence am I in and do I own it?	领地名称 子区
+residence_size	这个 Residence 领地有几块选区，计费大小是多少？	How many areas make up this Residence and what size is billed?	领地计费 选区总大小
+residence_market	脚下的 Residence 正在招租还是出售？	Is this Residence rented, offered for rent or for sale?	领地出租 在售 出租中
+griefdefender_here	GriefDefender 把这里当荒野还是受保护地块？	Is this a wilderness or subdivision in GriefDefender?	领地类型 荒野
+griefdefender_budget	我还剩多少 GriefDefender 圈地额度，每小时能积累多少？	What are my remaining GriefDefender blocks and hourly accrual?	领地积累 额外领地块
+arm_offer	脚下 AdvancedRegionMarket 地块卖掉了吗，一个周期标价多少？	What is the AdvancedRegionMarket offer and price per period here?	区域市场 地皮租金 区域售价
+arm_limits	这个 ARM 地块能加几个人，能建多少子区域？	What are this ARM region’s member and subregion limits?	添加成员上限 区域分割
+parties_roster	我的 Parties 队伍有多少人，还能招人吗？	Is my Parties team full and how many members does it have?	队伍满员 是否开放
+parties_level	我的 Parties 队伍距离升级还差多少经验？	How much more XP does my Parties team need to level up?	队伍经验 小队升级
+marriage_status	MarriageMaster 记录我在游戏里结婚了吗？	What is my in-game MarriageMaster marriage status?	婚姻状态 伴侣数量
+marriage_privacy	MarriageMaster 的共享背包和默认私聊开着吗？	Are my MarriageMaster backpack sharing and default private chat enabled?	配偶共享 伴侣私聊
+cosmetics_slots	UltraCosmetics 现在给我装备了哪些类型的装扮？	Which UltraCosmetics categories do I currently have equipped?	宠物坐骑 时装粒子
+cosmetics_gadgets	为什么 UltraCosmetics 道具打不到我，互动开关开了吗？	Can UltraCosmetics gadgets hit me and are my gadgets enabled?	道具互动 玩具开关
+cosmetics_treasure	我还剩多少 UltraCosmetics 宝箱钥匙，提醒开着吗？	How many UltraCosmetics treasure keys do I have and are alerts on?	装扮钥匙 宝箱提醒
+minepacks_access	这个世界允许打开 Minepacks 背包吗？	What is the Minepacks access mode in this world?	背包禁用 跨世界背包
+minepacks_space	我自己的 Minepacks 背包还有几个空格？	How many free slots are in my cached Minepacks backpack?	扩展背包容量 额外背包空间
+slimefun_identity	我手里的粘液科技物品 ID 和配方类型是什么？	What are the Slimefun ID and recipe type of my held item?	Slimefun 物品 粘液科技工作台
+slimefun_research	手上这件粘液科技的研究我解锁了没？	Have I unlocked the research for this Slimefun item?	粘液科技研究 科技解锁
+slimefun_enchanting	这件 Slimefun 工具允许附魔或祛魔吗？	Can this Slimefun item be enchanted or disenchanted?	粘液科技附魔 粘液科技祛魔
+breweryx_seal	手里这瓶是 BreweryX 酿的酒吗，封存了吗？	Is my held bottle a sealed BreweryX brew?	酿酒封存 密封
+breweryx_distill	我手里这瓶 BreweryX 酒还能蒸馏吗？	Can this BreweryX brew be distilled again?	酒水蒸馏 二次蒸馏
+breweryx_effect	我的游戏角色在 BreweryX 里还有多少醉意？	How drunk is my in-game character in BreweryX?	游戏醉酒 酒醉状态
+bolt_floor	我站着的这块方块能上 Bolt 锁吗，已经锁住了吗？	Is the block under my feet protectable or already locked by Bolt?	方块上锁 容器保护
+bolt_mount	Bolt 保护着我现在乘坐的载具吗？	Is my current vehicle protected by Bolt?	载具锁 坐骑保护
+aach_collection	我的 AdvancedAchievements 成就还有几项没解锁？	How many AdvancedAchievements do I still need?	成就收集 成就解锁 工匠成就 aach AdvancedAchievements
+aach_workshop	帮我核对 AdvancedAchievements 的熔炼、酿造、附魔和铁砧次数	Show my AdvancedAchievements workshop counters	成就收集 成就解锁 工匠成就 aach AdvancedAchievements
+aach_travel	我的 AdvancedAchievements 各种出行距离记录是多少？	Compare my AdvancedAchievements walking, boat, horse and glide distances	成就收集 成就解锁 工匠成就 aach AdvancedAchievements
+ajpk_record	ajParkour 我这次还要跳多少下破个人纪录？	How far am I from a new ajParkour personal best?	随机跑酷 破纪录 跳跃纪录 ajpk ajParkour
+ajpk_traffic	现在有多少人正在玩 ajParkour？	How many players are currently jumping in ajParkour?	随机跑酷 破纪录 跳跃纪录 ajpk ajParkour
+alonso_profile	我的 AlonsoLevels 等级和累计经验各是多少？	Show my AlonsoLevels level and experience	等级经验 升级差距 alonso level AlonsoLevels
+alonso_progress	我在 AlonsoLevels 这一级走了多少，还差多少升级？	How much XP is left at my current AlonsoLevels level?	等级经验 升级差距 alonso level AlonsoLevels
+autorank_paths	我的 Autorank 哪些晋级路线在进行，哪些满足开启条件？	Show my active, eligible and completed Autorank paths	晋级路径 升组路线 autorank path Autorank
+bquests_queue	BasicQuests 我有几项任务，还完成过多少项？	How many BasicQuests are in my queue and how many have I finished?	随机任务 首项任务 bquests BasicQuests
+bquests_first	BasicQuests 第一项任务还要做多少？	What is left in my first BasicQuests task?	随机任务 首项任务 bquests BasicQuests
+beauty_coverage	BeautyQuests 里我做过哪些比例的任务，还有几个进行中？	What fraction of BeautyQuests have I completed, and how many are active?	任务覆盖率 重复任务 通关次数 beauty quests BeautyQuests
+beauty_replays	BeautyQuests 里我重复完成了多少次任务？	How many repeat completions do I have in BeautyQuests?	任务覆盖率 重复任务 通关次数 beauty quests BeautyQuests
+bw1058_winrate	BedWars1058 我的总场次和胜率是多少？	What is my BedWars1058 win percentage across games played?	起床战争 拆床 最终击杀 床战 bw1058 BedWars1058
+bw1058_final_ratio	我在 BedWars1058 的最终击杀死亡比怎么样？	Calculate my BedWars1058 final kill to death ratio	起床战争 拆床 最终击杀 床战 bw1058 BedWars1058
+bw1058_objectives	BedWars1058 我平均每场拆几张床？	How many beds do I break per BedWars1058 match?	起床战争 拆床 最终击杀 床战 bw1058 BedWars1058
+bw1058_occupancy	BedWars1058 现在全服有多少人在玩，平均每张地图几人？	Show current BedWars1058 player load per arena	起床战争 拆床 最终击杀 床战 bw1058 BedWars1058
+combatlogx_tag	CombatLogX 我的战斗标记还剩几秒？	How long does my CombatLogX combat tag have left?	战斗退出 战斗标签 下线惩罚 combat log CombatLogX
+combatlogx_penalties	CombatLogX 记录了我几次战斗退出处罚？	How many combat logout punishments does CombatLogX record for me?	战斗退出 战斗标签 下线惩罚 combat log CombatLogX
+deluxe_rating	我的 DeluxeCombat 排位和积分是多少？	Show my DeluxeCombat rating and rank	战斗积分 连杀 排名积分 deluxe combat DeluxeCombat
+deluxe_kdr	算一下我的 DeluxeCombat 击杀死亡比	Calculate my DeluxeCombat kill to death ratio	战斗积分 连杀 排名积分 deluxe combat DeluxeCombat
+deluxe_streak	DeluxeCombat 我再连杀几次就能破纪录？	How many more kills beat my DeluxeCombat streak record?	战斗积分 连杀 排名积分 deluxe combat DeluxeCombat
+dxl_party	DungeonsXL 我的组、小队副本和当前层各有几人？	How many players are in my DungeonsXL group, game and floor?	副本队伍 副本人数 副本实例 dxl DungeonsXL
+dxl_instances	DungeonsXL 注册了几座副本，现在缓存几份实例？	Show DungeonsXL dungeon count and cached instances	副本队伍 副本人数 副本实例 dxl DungeonsXL
+hunting_profile	我的 MobHunting 猎杀次数和排名是多少？	What are my MobHunting kills and last published rank?	狩猎排名 猎杀统计 钱袋 mob hunting MobHunting
+hunting_budget	以每件 25 金币计算，我的 MobHunting 钱袋够买几件？	How many units costing 25 could my MobHunting bag balance cover?	狩猎排名 猎杀统计 钱袋 mob hunting MobHunting
+mypet_growth	MyPet 我现在这只宠物几级了，有多少经验？	Check my active MyPet species, level and XP	宠物成长 宠物血量 宠物饱食 my pet MyPet
+mypet_health	MyPet 宠物还缺多少血，饱食度如何？	Check my MyPet health deficit and saturation	宠物成长 宠物血量 宠物饱食 my pet MyPet
+parkour_catalog	Parkour 我还有几条跑酷路线没完成？	How many Parkour courses have I yet to finish?	关卡跑酷 跑酷检查点 跑酷币 parkoins Parkour
+parkour_checkpoint	Parkour 我在第几个检查点，这关死了多少次？	Check my current Parkour checkpoint, total checkpoints and deaths	关卡跑酷 跑酷检查点 跑酷币 parkoins Parkour
+parkour_budget	Parkour 每个道具要 50 跑酷币，我买得起几个？	How many items at 50 Parkoins each can I afford?	关卡跑酷 跑酷检查点 跑酷币 parkoins Parkour
+pvp_tag	PvPManager 我还在战斗锁定中吗，要等几秒？	How long until my PvPManager combat tag expires?	新手保护 复活保护 pvp开关 pvp cooldown PvPManager
+pvp_switch	PvPManager 我的 PVP 开关是什么状态，多久能切换？	Show my PvPManager toggle status and cooldown	新手保护 复活保护 pvp开关 pvp cooldown PvPManager
+pvp_protection	PvPManager 我还有新手或重生保护吗？	Check my PvPManager newcomer timer and respawn protection	新手保护 复活保护 pvp开关 pvp cooldown PvPManager
+rankup_funding	Rankup 我下一次升阶还差多少钱？	How much money do I still need for my next Rankup rank?	升阶费用 转生成本 晋级资金 prestige Rankup
+rankup_prestige	Rankup 这次转生还差多少钱？	Check my Rankup prestige funding shortfall	升阶费用 转生成本 晋级资金 prestige Rankup
+sbw_lobby	ScreamingBedWars 全部场地还有多少空位？	How many nominal slots are free across ScreamingBedWars arenas?	床战大厅 起床大厅 screaming bedwars sbw ScreamingBedWars
+sbw_record	我在 ScreamingBedWars 的胜率和累计积分是多少？	Show my ScreamingBedWars win percentage and score	床战大厅 起床大厅 screaming bedwars sbw ScreamingBedWars
+sbw_objectives	我在 ScreamingBedWars 平均每局拆几张床？	Calculate my beds broken per ScreamingBedWars game	床战大厅 起床大厅 screaming bedwars sbw ScreamingBedWars
+statz_build	Statz 我放了多少方块，比挖掉的多吗？	Compare my placed and broken block counts in Statz	方块统计 生产统计 战斗历史 statz Statz
+statz_production	Statz 记录的合成、钓获和村民交易有多少？	Check my Statz crafting, fishing and villager trade totals	方块统计 生产统计 战斗历史 statz Statz
+statz_combat	Statz 里我杀怪、击败玩家和死亡的总数各是多少？	Show my Statz mob kills, player kills and deaths separately	方块统计 生产统计 战斗历史 statz Statz
+tntrun_results	TNTRun 我赢过几次，总胜率是多少？	Check my TNTRun wins, losses and game win rate	炸弹跑酷 二段跳 tnt run TNTRun_reloaded
+tntrun_modes	TNTRun 战斗模式和非战斗模式各有几人在玩？	Compare TNTRun PvP and non-PvP arena and player counts	炸弹跑酷 二段跳 tnt run TNTRun_reloaded
+tntrun_jumps	TNTRun 我可用的二段跳次数是多少？	How many TNTRun double jumps are reported for me?	炸弹跑酷 二段跳 tnt run TNTRun_reloaded
+vote_history	VotingPlugin 我这个月投了几票，和上个月相差多少？	Compare my VotingPlugin current and prior month totals with lifetime votes	连续投票 投票奖励 投票里程碑 vote streak VotingPlugin
+vote_streak	VotingPlugin 我连续投了几天，还要多久破纪录？	How many more daily votes set a new VotingPlugin streak?	连续投票 投票奖励 投票里程碑 vote streak VotingPlugin
+vote_points_budget	VotingPlugin 每份奖励要 40 投票点，我能换几份？	How many rewards costing 40 VotingPlugin points can I cover?	连续投票 投票奖励 投票里程碑 vote streak VotingPlugin
+minechess_score	MineChess 按赢一分、和半分算，我的棋局得分率是多少？	Compute my MineChess score percentage with half a point per draw	国际象棋 和棋 棋局胜率 chess MineChess
+spark_tps_trend	spark 最近五秒的 TPS 比一分钟均值低了多少？	Compare spark TPS over 5 seconds, a minute and 15 minutes	服务器卡顿 刻耗时 tps mspt spark
+spark_tick_trend	spark 最近十秒和一分钟的游戏刻耗时差多少？	Compare spark tick duration over ten seconds and one minute	服务器卡顿 刻耗时 tps mspt spark
+plan_activity	Plan 记录的活跃时长占活跃与挂机总时长的百分之几？	What percentage of my Plan active plus AFK time was active?	游玩分析 挂机占比 网络延迟 plan analytics Plan
+plan_ping	Plan 我最近一天的平均延迟比七天平均高多少？	Compare my Plan average ping over 24 hours, 7 days and 30 days	游玩分析 挂机占比 网络延迟 plan analytics Plan
+plan_sessions	用 Plan 对比我最近两段游玩时长和历史会话数	Compare Plan latest and previous session lengths and count sessions	游玩分析 挂机占比 网络延迟 plan analytics Plan
 worldedit_selection	我的创世神选区多大，超出本次编辑上限了吗？	How big is my WorldEdit selection and what is my edit limit?	we选区 世界编辑 木斧
 worldedit_materials	手里的方块能填满这个 WorldEdit 选区吗？	Can my held block supply this WorldEdit cuboid?	选区用料 创世神缺口
 bluemap_world	当前世界在 BlueMap 上有哪几张地图？	Which BlueMap maps cover this world?	蓝图地图 三维地图

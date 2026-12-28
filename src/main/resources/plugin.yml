@@ -1,8 +1,8 @@
 name: PandaGPT
-version: '3.6.0'
+version: '3.7.0'
 main: cn.panda.pandagpt.ChatGPTIntegration
 api-version: '26.3'
-softdepend: [Vault, PlaceholderAPI, LuckPerms, WorldGuard, GriefPrevention, Towny, Lands, Essentials, CoreProtect, mcMMO, AuraSkills, Citizens, Shopkeepers, Quests, BentoBox, ItemsAdder, Oraxen, Jobs, Multiverse-Core, WorldEdit, BlueMap, dynmap, squaremap, PlotSquared, GSit, LibsDisguises, ViaVersion, Geyser-Spigot, floodgate, TAB, ProtocolLib, voicechat, PlayerPoints, ExcellentEconomy, CMI, MythicMobs, MMOItems, SuperiorSkyblock2]
+softdepend: [Vault, PlaceholderAPI, LuckPerms, WorldGuard, GriefPrevention, Towny, Lands, Essentials, CoreProtect, mcMMO, AuraSkills, Citizens, Shopkeepers, Quests, BentoBox, ItemsAdder, Oraxen, Jobs, Multiverse-Core, WorldEdit, BlueMap, dynmap, squaremap, PlotSquared, GSit, LibsDisguises, ViaVersion, Geyser-Spigot, floodgate, TAB, ProtocolLib, voicechat, PlayerPoints, ExcellentEconomy, CMI, MythicMobs, MMOItems, SuperiorSkyblock2, HuskClaims, HuskHomes, HuskTowns, Residence, GriefDefender, AdvancedRegionMarket, Parties, MarriageMaster, UltraCosmetics, Minepacks, Slimefun, BreweryX, Bolt, AdvancedAchievements, ajParkour, AlonsoLevels, Autorank, BasicQuests, BeautyQuests, BedWars1058, CombatLogX, DeluxeCombat, DungeonsXL, MobHunting, MyPet, Parkour, PvPManager, Rankup, ScreamingBedWars, Statz, TNTRun_reloaded, VotingPlugin, MineChess, spark, Plan]
 description: 只需在聊天中说 panda 的 Minecraft Agent 助手：能看、能记、会查资料，也会在合适的时候安静地提醒你。
 website: https://github.com/obsidianplusplus/PandaGPT
 commands:
@@ -40,6 +40,12 @@ permissions:
     default: op
   pandagpt.mmoitems:
     description: 允许识别自己携带的 MMOItems 装备。
+    default: op
+  pandagpt.community:
+    description: 允许本人对话查询社区、领地、物品及保护插件的限定信息。
+    default: op
+  pandagpt.pluginstats:
+    description: 允许本人对话使用已验证的 PlaceholderAPI 插件统计工具。
     default: op
   pandagpt.blockhistory:
     description: 允许 Agent 查询 CoreProtect 方块记录（谁放置或破坏了方块）。

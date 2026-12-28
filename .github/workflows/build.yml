@@ -27,11 +27,11 @@ jobs:
         with:
           name: PandaGPT-Paper-26.3
           path: |
-            target/PandaGPT-3.6.0.jar
+            target/PandaGPT-3.7.0.jar
             target/performance-results.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: PandaGPT-Handbook-3.6.0-zh
-          path: docs/handbook-3.6.0.zh.html
+          name: PandaGPT-Handbook-3.7.0-zh
+          path: docs/handbook-3.7.0.zh.html
           if-no-files-found: error

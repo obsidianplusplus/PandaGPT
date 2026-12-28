@@ -22,7 +22,11 @@ public final class Integrations {
      * @param plugin 服务器上的插件名
      * @param adapter 适配器的完整类名，按需加载
      */
-    public record Spec(String id, String plugin, String adapter, String summary) {}
+    public record Spec(String id, String plugin, String adapter, String summary) {
+        public boolean needsPlaceholders() {
+            return adapter.startsWith("cn.panda.pandagpt.integration.ExpansionAdapters$");
+        }
+    }
 
     /** 支持的外部插件。 */
     public static final List<Spec> SPECS = List.of(
@@ -115,7 +119,154 @@ public final class Integrations {
                     "superiorskyblock",
                     "SuperiorSkyblock2",
                     "cn.panda.pandagpt.integration.SuperiorSkyblockAdapter",
-                    "本人空岛发展与边界空间"));
+                    "本人空岛发展与边界空间"),
+            new Spec(
+                    "huskclaims",
+                    "HuskClaims",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Claims",
+                    "当前位置的精确保护类型和本人可用圈地块数"),
+            new Spec(
+                    "huskhomes",
+                    "HuskHomes",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Homes",
+                    "个人住宅上限、免费额度与传送预热状态"),
+            new Spec(
+                    "husktowns",
+                    "HuskTowns",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Towns",
+                    "所在城镇地块、本人城镇职务与聊天圈地偏好"),
+            new Spec(
+                    "residence",
+                    "Residence",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Residence",
+                    "脚下领地关系、计费尺寸与租售状态"),
+            new Spec(
+                    "griefdefender",
+                    "GriefDefender",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Defender",
+                    "脚下保护类别、领地额度与累积进度"),
+            new Spec(
+                    "advancedregionmarket",
+                    "AdvancedRegionMarket",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Market",
+                    "当前区域的报价模式和成员、子区域上限"),
+            new Spec(
+                    "parties",
+                    "Parties",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Parties",
+                    "本人在线队伍的成员上限状态与升级进度"),
+            new Spec(
+                    "marriagemaster",
+                    "MarriageMaster",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Marriage",
+                    "本人游戏内婚姻状态和共享、私聊偏好"),
+            new Spec(
+                    "ultracosmetics",
+                    "UltraCosmetics",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Cosmetics",
+                    "本人外观槽、道具互动开关与宝箱钥匙"),
+            new Spec(
+                    "minepacks",
+                    "Minepacks",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Packs",
+                    "本世界扩展背包访问模式与缓存容量"),
+            new Spec(
+                    "slimefun",
+                    "Slimefun",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Slimefun",
+                    "主手粘液科技物品、研究解锁和附魔兼容性"),
+            new Spec(
+                    "breweryx",
+                    "BreweryX",
+                    "cn.panda.pandagpt.integration.CommunityAdapters$Brewery",
+                    "主手酒酿封存、蒸馏状态与角色醉意"),
+            new Spec("bolt", "Bolt", "cn.panda.pandagpt.integration.CommunityAdapters$Bolt", "脚下方块和当前载具的上锁状态"),
+            new Spec(
+                    "advancedachievements",
+                    "AdvancedAchievements",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$AdvancedAchievements",
+                    "成就完成度、工艺和探索里程碑"),
+            new Spec(
+                    "ajparkour",
+                    "ajParkour",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$AjParkour",
+                    "随机跑酷纪录和当前参与人数"),
+            new Spec(
+                    "alonsolevels",
+                    "AlonsoLevels",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$AlonsoLevels",
+                    "等级档案与下一等级经验缺口"),
+            new Spec("autorank", "Autorank", "cn.panda.pandagpt.integration.ExpansionAdapters$Autorank", "当前晋级路线和可选路径"),
+            new Spec(
+                    "basicquests",
+                    "BasicQuests",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$BasicQuests",
+                    "随机任务队列和首项剩余量"),
+            new Spec(
+                    "beautyquests",
+                    "BeautyQuests",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$BeautyQuests",
+                    "任务覆盖率、当前任务和重复通关"),
+            new Spec(
+                    "bedwars1058",
+                    "BedWars1058",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$BedWars1058",
+                    "起床战争胜率、最终击杀、拆床与场地负载"),
+            new Spec(
+                    "combatlogx",
+                    "CombatLogX",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$CombatLogX",
+                    "战斗标签、倒计时与战斗退出处罚记录"),
+            new Spec(
+                    "deluxecombat",
+                    "DeluxeCombat",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$DeluxeCombat",
+                    "战斗排名、击杀效率和连杀纪录"),
+            new Spec(
+                    "dungeonsxl",
+                    "DungeonsXL",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$DungeonsXL",
+                    "副本组队人数和实例负载"),
+            new Spec(
+                    "mobhunting",
+                    "MobHunting",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$MobHunting",
+                    "狩猎统计与随身奖励预算"),
+            new Spec("mypet", "MyPet", "cn.panda.pandagpt.integration.ExpansionAdapters$MyPet", "宠物成长、生命和饱食状态"),
+            new Spec(
+                    "parkour",
+                    "Parkour",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$Parkour",
+                    "跑酷路线总进度、检查点和代币预算"),
+            new Spec(
+                    "pvpmanager",
+                    "PvPManager",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$PvPManager",
+                    "战斗计时、切换冷却和保护状态"),
+            new Spec("rankup", "Rankup", "cn.panda.pandagpt.integration.ExpansionAdapters$Rankup", "升阶和转生的金钱要求"),
+            new Spec(
+                    "screamingbedwars",
+                    "ScreamingBedWars",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$ScreamingBedWars",
+                    "床战大厅、个人战绩和拆床效率"),
+            new Spec("statz", "Statz", "cn.panda.pandagpt.integration.ExpansionAdapters$Statz", "建筑、生产和战斗历史统计"),
+            new Spec(
+                    "tntrun",
+                    "TNTRun_reloaded",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$TntRun",
+                    "TNT 跑酷战绩、场地分流与二段跳"),
+            new Spec(
+                    "votingplugin",
+                    "VotingPlugin",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$VotingPlugin",
+                    "投票统计、连续投票与奖励点预算"),
+            new Spec(
+                    "minechess",
+                    "MineChess",
+                    "cn.panda.pandagpt.integration.ExpansionAdapters$MineChess",
+                    "国际象棋的胜负和棋及积分折算"),
+            new Spec("spark", "spark", "cn.panda.pandagpt.integration.ExpansionAdapters$Spark", "服务端负载趋势和游戏刻时长"),
+            new Spec("plan", "Plan", "cn.panda.pandagpt.integration.ExpansionAdapters$Plan", "活跃比例、延迟趋势和游玩会话"));
 
     /** 探测结果：已启用的适配器与加载失败的集成。 */
     public record Detected(List<Integration> active, List<String> failed) {
@@ -136,7 +287,11 @@ public final class Integrations {
         List<Integration> active = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         for (Spec spec : SPECS) {
-            if (disabled.contains(spec.id()) || !server.getPluginManager().isPluginEnabled(spec.plugin())) {
+            if (disabled.contains(spec.id())
+                    || !server.getPluginManager().isPluginEnabled(spec.plugin())
+                    || spec.needsPlaceholders()
+                            && (disabled.contains("placeholders")
+                                    || !server.getPluginManager().isPluginEnabled("PlaceholderAPI"))) {
                 continue;
             }
             try {

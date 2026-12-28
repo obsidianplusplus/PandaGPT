@@ -40,7 +40,10 @@ class SkillLibraryTest {
                 .register(PlanningTools.create(plugin))
                 .register(FieldTools.create(plugin))
                 .register(EngineeringTools.create())
-                .register(PlayerWorkbenchTools.create(plugin));
+                .register(PlayerWorkbenchTools.create(plugin))
+                .register(InsightTools.create(plugin))
+                .register(SightTools.create(plugin))
+                .register(ProjectTools.create());
         // 外部插件的 API 在测试类路径上，可以实例化全部适配器检查技能与工具的对应关系。
         Set<String> integrationIds = new HashSet<>();
         for (var spec : cn.panda.pandagpt.integration.Integrations.SPECS) {
@@ -70,9 +73,16 @@ class SkillLibraryTest {
         }
         // 每个工具都必须由某个技能启用，否则模型永远看不到它。
         registry.all().forEach(tool -> assertTrue(owned.contains(tool.name()), tool.name() + " has no skill"));
-        assertEquals(166, owned.size());
-        assertEquals(38, integrationIds.size());
-        assertEquals(80, skills.all().size());
+        assertEquals(426, owned.size());
+        assertEquals(73, integrationIds.size());
+        assertEquals(135, skills.all().size());
+        assertEquals(
+                260,
+                skills.all().stream()
+                        .filter(s -> SkillLibrary.RELEASE_SKILLS.contains(s.name()))
+                        .flatMap(s -> s.tools().stream())
+                        .distinct()
+                        .count());
         assertEquals(owned, ToolExamples.all().keySet());
         var config = new org.bukkit.configuration.file.YamlConfiguration();
         try (var input = getClass().getResourceAsStream("/plugin.yml")) {
@@ -107,7 +117,14 @@ class SkillLibraryTest {
                             .create()
                             .toJson(declarations));
         }
+        var brief = skills.catalog(real.keySet(), "这个漏斗被锁了吗，物品往哪里走？", 150);
+        assertTrue(brief.contains("## Skill: panda"));
+        assertTrue(brief.contains("- sight-wiring:"), brief);
+        assertTrue(brief.contains("find_tools"));
+        assertFalse(
+                skills.catalog(Set.of("inspect_target"), "sight-wiring", 150).contains("- sight-wiring:"));
         String catalogue = skills.catalog();
+        assertTrue(brief.length() < catalogue.length());
         assertTrue(catalogue.contains("## Skill: panda"));
         assertTrue(catalogue.contains("- vision:"));
         assertFalse(catalogue.contains("## Skill: vision"));

@@ -242,7 +242,7 @@ public final class AgentRunner {
                         messages.add(Message.tool(batch.get(i), content));
                         if (plan.turn().silent()) return new Outcome("", step, false);
                         if (visionInput && result.image() != null) image = result.image();
-                        if (result.state() == ToolResult.State.READ) router.afterRead(known);
+                        if (result.state() == ToolResult.State.READ) router.afterRead(known, result.reference());
                     }
                 } finally {
                     pending.forEach(f -> {

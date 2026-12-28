@@ -111,6 +111,13 @@ python tools/tool_reference.py --check
 
 Tests export `target/tool-declarations.json`. The Python 3 standard library builds both references. CI compares the generated content and rejects missing entries, duplicate ownership or stale parameters and prompts. Routing tests check both prompts against the full tool set and initial budget. API fixtures cannot cover every plugin version, startup sequence or live model choice. Follow the [acceptance steps](Plugin-Integrations.md) on your server.
 
+## Release checks
+
+- Compile on Java 25 against the pinned [Paper 26.3 API](https://jd.papermc.io/paper/26.3/). Keep server object reads on the server thread. For pure calculators, cover input bounds, negative coordinates, overflow and known results.
+- Keep skill declarations, both prompts in `tool-examples.tsv`, permissions, menu entries and both guides in sync. A tool must be discoverable when its optional summary is omitted. Test denied access, cancellations, expired sessions and disabled plugins.
+- `tools/tool_reference.py --check` selects `docs/handbook-<version>.zh.html` from `plugin.yml` and reads only the embedded JSON. It checks plugins, permissions, skills, tool ownership, examples, argument order, enums and required fields. The script generates the reference tables. Maintain the offline descriptions and calculator templates alongside them.
+- On a staging server, compare `panda tools new` for an operator and a regular account. Disable an integration or expansion, restart and verify discovery and execution. Test visibility at sent chunk edges, occlusion, world changes and disabled plugins. Measure actual model tool choices and response times separately.
+
 <!-- nav:bottom -->
 ---
 

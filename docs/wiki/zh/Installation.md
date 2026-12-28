@@ -21,9 +21,11 @@
 
 ### 1️⃣ 放入插件
 
-从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.6.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
+从 GitHub Actions 的构建产物（[Actions](https://github.com/obsidianplusplus/PandaGPT/actions) → 最新一次成功构建 → `PandaGPT-Paper-26.3`）下载 `PandaGPT-3.7.0.jar`，或[自行构建](#build)，放入 `plugins/`，然后重启服务器。升级时先删除旧版本的 JAR。
 
-**升级到 3.6.0**　先停服备份 `plugins/PandaGPT/` 和旧 JAR。保留配置版本 3。重启后先用 `panda 功能 圆环` 验证本地菜单，再执行 `/pandaadmin integrations 玩家名`。核对[新增权限](Permissions-and-Admin.md)后逐项开放。若回退，停服并同时恢复旧 JAR 与对应数据备份。
+**升级到 3.7.0**　先停服备份 `plugins/PandaGPT/` 和旧 JAR。保留配置版本 3。重启后先用 `panda 功能 圆环` 验证本地菜单，再执行 `/pandaadmin integrations 玩家名`。核对[新增权限](Permissions-and-Admin.md)后逐项开放。若回退，停服并同时恢复旧 JAR 与对应数据备份。
+
+升级检查建议先保留新权限的默认值。用普通账号发送 `panda 功能 新增` 和 `panda 试算 区块覆盖 -17 -2 17 35`，应能看到可用目录和 16 个区块。对准近处漏斗时测试 `pandagpt.vision`。再按需要授予 `pandagpt.community` 或 `pandagpt.pluginstats`，复核[直连组](Community-Plugins.md)和[扩展组](Expansion-Plugins.md)的上游权限与扩展注册情况。旧版通用占位符查询改由专用工具处理这 22 个扩展标识，使用自定义技能的服务器需要检查旧提示。
 
 首次启动会生成：
 
@@ -32,7 +34,7 @@ plugins/PandaGPT/
 ├── config.yml          # 主配置
 ├── knowledge.md        # 服务器资料（规则、玩法、插件说明）
 ├── lang/*.yml          # 12 种语言文件，可直接修改
-├── skills/*.md         # 80 个技能，可修改、新增或关闭
+├── skills/*.md         # 135 个技能，可修改、新增或关闭
 ├── prompts/*.md        # system.md、proactive.md、runtime.md
 ├── assets/             # 自动下载的官方纹理（vanilla-26.3.zip）
 ├── memory/<UUID>.json  # 地点、目标、笔记与游戏记忆（v3）
@@ -126,7 +128,7 @@ panda:
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-产物位于 `target/PandaGPT-3.6.0.jar`。更多细节见 [开发指南](Development.md)。
+产物位于 `target/PandaGPT-3.7.0.jar`。更多细节见 [开发指南](Development.md)。
 
 <!-- nav:bottom -->
 ---

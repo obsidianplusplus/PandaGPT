@@ -8,14 +8,14 @@
 
 # 🔑 权限与管理命令
 
-## 唯一的命令：`/pandaadmin`
+## 管理命令 `/pandaadmin`
 
-玩家没有任何命令，`/pandaadmin` 只给服主使用（需要 `pandagpt.admin`）。
+PandaGPT 3.7.0 只注册一个管理命令，要求 `pandagpt.admin`。玩家通过聊天使用 `panda 功能` 和 `panda 插件`。发行包包含 135 个内置技能、426 个工具，运行时可用数量取决于配置、已启用的插件和玩家权限。
 
 | 命令 | 作用 |
 |---|---|
 | `/pandaadmin reload` | 校验后重载配置、语言、技能、提示词、服务器资料、配方索引与插件集成；失败时保留原服务。缺少官方纹理时同时开始下载 |
-| `/pandaadmin integrations [玩家名]` | 列出 38 个适配器的探测状态。指定在线玩家可查看当前可用工具，用法见[插件诊断](Plugin-Integrations.md) |
+| `/pandaadmin integrations [玩家名]` | 检查 73 个集成的探测状态（51 个直接对接、22 个指定 PlaceholderAPI 扩展）。指定在线玩家可查看当前可用工具，用法见[插件诊断](Plugin-Integrations.md) |
 | `/pandaadmin status <在线玩家>` | 列出当前会话可用的工具、已注册但被过滤的工具及原因、生成状态和待确认状态。仅显示名称与状态 |
 | `/pandaadmin status` | 服务商与模型、是否已配置密钥、技能与工具数量、队列、视觉与感知状态、每 tick 耗时 p95 与最大值、丢弃的日志数 |
 | `/pandaadmin models` | 当前模型、已配置的备选项、玩家可选列表以及服务商编号 |
@@ -31,12 +31,30 @@
 | `pandagpt.clientinfo` | OP | ViaVersion、Geyser、Floodgate、TAB、ProtocolLib 和语音查询。仅玩家发起的对话 |
 | `pandagpt.mythicmobs` | OP | 可见自定义怪物与等级 |
 | `pandagpt.mmoitems` | OP | 识别本人装备槽中的自定义物品 |
+| `pandagpt.community` | OP | [13 个社区插件](Community-Plugins.md)的 31 个只读工具，包括领地、住宅、社交、物品与上锁状态。部分查询另查原生权限 |
+| `pandagpt.pluginstats` | OP | [22 个指定 PlaceholderAPI 扩展](Expansion-Plugins.md)的 53 个专用只读工具，包括个人进度与服务器统计 |
 | `pandagpt.models` | OP | 在服主开放的选项中切换当前会话模型 |
 | `pandagpt.actions` | OP | 接收并确认[命令提案](Command-Proposals.md) |
-| `pandagpt.vision` | OP | `look`、`focus_object` 与后台观察 |
+| `pandagpt.vision` | OP | 场景重建、测量、对比、后台观察及 [65 项准星检查](Sight-Checks.md) |
 | `pandagpt.vision.debug` | OP | 用粒子显示射线命中点与对象轮廓 |
 | `pandagpt.blockhistory` | OP | 让 Agent 查询 CoreProtect 方块记录 |
 | `pandagpt.admin` | OP | `/pandaadmin` |
+
+### 分组授权与排查
+
+1. 给测试账号保留 `pandagpt.use`。仅开放需要的权限。上表的 OP 表示默认授予操作员，普通玩家也可通过权限插件单独获得。`pandagpt.admin` 本身不包含其他查询权限。
+2. `pandagpt.community` 和 `pandagpt.pluginstats` 分别开放一整组已启用的查询。两组都只响应在线玩家本人发起的对话，不用于自动建议。若只开放一部分，请在[集成配置](Configuration.md#集成)中关闭不需要的编号。结果可能发送给所选模型服务商。
+3. 用 `/pandaadmin integrations Alex` 对比全局探测和玩家可用项。缺少 `pandagpt.use` 会显示 `Blocked`。只有某组为空时，检查对应权限、上游插件、变量拒绝片段和被停用的技能。全局与个人结果不一致时，可用 `/pandaadmin status Alex` 查看已注册工具的过滤原因。
+4. 通用 `resolve_placeholders` 拒绝 22 个受管扩展前缀。其他扩展仍受 `placeholders` 集成、技能及拒绝列表控制。仅撤销 `pandagpt.pluginstats` 不会停用其他扩展。
+
+以下 LuckPerms 示例只给在线测试账号 Alex 临时开放社区查询，手动撤销后再次检查。先确认账号没有从其他组继承该权限。
+
+```text
+/lp user Alex permission set pandagpt.community true
+/pandaadmin integrations Alex
+/lp user Alex permission unset pandagpt.community
+/pandaadmin integrations Alex
+```
 
 ### 推荐的权限组设置（LuckPerms）
 

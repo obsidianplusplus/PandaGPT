@@ -12,17 +12,29 @@
 
 **A zero-command Minecraft AI agent that sees, remembers, looks things up and reminds you. Players just talk.**
 
-Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 38 plugin integrations · 80 skills · 12 languages
+Paper 26.3 · Java 25 · 20 provider presets and a custom endpoint · 73 plugin integrations · 135 skills · 12 languages
 
 </div>
 
 ---
 
-## 3.6.0 quick reference
+## 3.7.0 · Inspect, calculate and look up plugin data
 
-Try `panda tools` and `panda plugins`. Compare access with `/pandaadmin integrations PlayerName`.
+This release adds **260 tools, 55 skills and 35 plugin integrations**. Of the new tools, 176 work without third-party plugins and 84 depend on optional integrations. Examples, skills and the two discovery functions are counted separately.
 
-[166 tools and parameters](Tool-Reference.md) · [Player tools](Player-Workbench.md) · [Field and engineering](Field-Engineering.md) · [Maps and selections](Atlas-Plugins.md) · [Clients and voice](Network-Plugins.md) · [Economy and RPG](Gameplay-Plugins.md) · [All integrations](Plugin-Integrations.md)
+| Guide | New tools | Try it in chat |
+|---|---:|---|
+| [Player insights](Player-Insights.md) | 64 | `panda Which of my cobblestone stacks differ in metadata?` |
+| [Crosshair checks](Sight-Checks.md) | 65 | Aim at a hopper within eight blocks and ask `panda Is this hopper enabled and where does it feed?` |
+| [Local calculators](Local-Calculators.md) | 47 | `panda calc round_robin 9 3 12` gives 36 games, nine rounds and 216 minutes with synchronized rounds and no changeover |
+| [13 direct adapters](Community-Plugins.md) | 31 | `panda Have I unlocked the research for this Slimefun item?` |
+| [22 expansion profiles](Expansion-Plugins.md) | 53 | `panda Check my ping trend in Plan` requires the target plugin, PlaceholderAPI and its expansion |
+
+Use `panda tools new` to browse eligible additions, `panda plugins` to filter by plugin and `panda calc` to select a template and edit its numbers. These menus and explicit calculations run locally. Free-form questions use the configured model and may send tool results to that provider.
+
+Check an online player with `/pandaadmin integrations PlayerName`. Both new permissions default to operators. The 13 direct adapters require `pandagpt.community` and applicable upstream permissions. The 22 profiles require `pandagpt.pluginstats` and reserve their identifiers for the dedicated tools.
+
+[Offline handbook in Chinese](../../handbook-3.7.0.zh.html) · [426 tools and parameters](Tool-Reference.md) · [All 73 integrations](Plugin-Integrations.md) · [Upgrade steps](Installation.md)
 
 ## 🧭 Start here
 
@@ -43,7 +55,7 @@ Try `panda tools` and `panda plugins`. Compare access with `/pandaadmin integrat
 - 💬 [Talking to Panda](Talking-to-Panda.md): how the zero-command interface works, with lots of examples
 
 ### How it works
-- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 166 tools
+- 🧠 [Agent & Tools](Agent-and-Tools.md): the multi-step tool loop and all 426 tools
 - 🧭 [Agent Runtime](Agent-Runtime.md): model-maintained plans, activity interpretations and bounded checks
 - 🧠 [Game Memory & Distillation](Game-Memory.md): recover the right event, fact, plan or lesson when needed
 - 📜 [Skills & Prompts](Skills-and-Prompts.md): progressively disclosed skills and how to write your own
@@ -72,7 +84,7 @@ Try `panda tools` and `panda plugins`. Compare access with `/pandaadmin integrat
 flowchart LR
     P["🎮 Player<br/>panda what is this?"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
     A -->|load_skill| S["📜 Skills"]
-    A -->|tool calls| T["🛠️ 166 tools<br/>bounded concurrent reads"]
+    A -->|tool calls| T["🛠️ 426 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World / inventory / memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision reconstruction"]

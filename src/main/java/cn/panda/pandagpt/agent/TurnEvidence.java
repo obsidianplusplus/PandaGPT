@@ -11,6 +11,12 @@ public final class TurnEvidence {
     public record Receipt(String tool, String reference, boolean partial) {}
 
     private static final Set<String> REFERABLE = Set.of(
+            "stack_conflicts",
+            "withdraw_plan",
+            "armor_kit",
+            "quick_refill",
+            "recent_unlocks",
+            "advancement_tree",
             "locate_stack",
             "merge_stacks",
             "supply_checklist",
@@ -188,6 +194,12 @@ public final class TurnEvidence {
         return false;
     }
 
+    private static Claim visual(String pattern, String... base) {
+        var readers = new HashSet<>(cn.panda.pandagpt.agent.tools.SightTools.NAMES);
+        readers.addAll(List.of(base));
+        return claim(pattern, readers.toArray(String[]::new));
+    }
+
     private static final List<Claim> LIVE = List.of(
             claim(
                     "(?:我的?|现在|当前).{0,5}(?:背包|装备|身上|这身|包里)|my (?:inventory|gear|equipment)",
@@ -223,6 +235,38 @@ public final class TurnEvidence {
                     "mmoitems_equipment",
                     "itemsadder_item",
                     "oraxen_item",
+                    "pack_density",
+                    "stack_conflicts",
+                    "withdraw_plan",
+                    "quick_refill",
+                    "cargo_sort",
+                    "bundle_manifest",
+                    "box_manifest",
+                    "palette_coverage",
+                    "beacon_base",
+                    "conduit_frame",
+                    "library_budget",
+                    "brewing_charge",
+                    "portal_supply",
+                    "eye_supply",
+                    "armor_kit",
+                    "lifesaver_stock",
+                    "mining_component",
+                    "weapon_traits",
+                    "guard_rules",
+                    "equip_fit",
+                    "repair_inputs",
+                    "modifier_list",
+                    "enchant_profile",
+                    "consume_profile",
+                    "banner_design",
+                    "armor_trims",
+                    "pot_motifs",
+                    "book_copy",
+                    "model_layers",
+                    "firework_palette",
+                    "map_copies",
+                    "disc_library",
                     "worldedit_materials"),
             claim(
                     "我.{0,6}(?:还有多少钱|有多少钱|余额|存款)|my balance",
@@ -231,7 +275,7 @@ public final class TurnEvidence {
                     "playerpoints_budget",
                     "excellent_balance"),
             claim("我(?:的)?(?:现在|还)?有多少点券|my playerpoints balance", "playerpoints_balance", "playerpoints_budget"),
-            claim(
+            visual(
                     "左边那个|右边那个|我面前|我眼前|我的准星|我视野里|画面左|画面右|what am i looking at",
                     "look",
                     "inspect_target",

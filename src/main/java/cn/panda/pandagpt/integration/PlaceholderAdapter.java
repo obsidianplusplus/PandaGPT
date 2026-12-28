@@ -27,6 +27,37 @@ public final class PlaceholderAdapter implements Integration {
     private static final Pattern PLACEHOLDER = Pattern.compile("%[A-Za-z0-9_:.\\-]{2,96}%");
     private static final int MAX_PLACEHOLDERS = 20;
 
+    // Keep namespaces reserved even when an adapter is disabled, unavailable or hidden from this caller.
+    // PlaceholderAPI uses the identifier before the first underscore, case-insensitively.
+    private static final Set<String> MANAGED = Set.of(
+            "aach",
+            "ajpk",
+            "alonsolevels",
+            "autorank",
+            "bquests",
+            "beautyquests",
+            "bw1058",
+            "combatlogx",
+            "deluxecombat",
+            "dxl",
+            "mobhunting",
+            "mypet",
+            "parkour",
+            "pvpmanager",
+            "rankup",
+            "bedwars",
+            "statz",
+            "tntrun",
+            "votingplugin",
+            "minechess",
+            "spark",
+            "plan");
+
+    private static boolean managed(String lowerToken) {
+        int separator = lowerToken.indexOf('_');
+        return MANAGED.contains(lowerToken.substring(1, separator < 0 ? lowerToken.length() - 1 : separator));
+    }
+
     @Override
     public String id() {
         return "placeholders";
@@ -39,7 +70,7 @@ public final class PlaceholderAdapter implements Integration {
                         "resolve_placeholders",
                         "Resolve PlaceholderAPI placeholders for this player, e.g. '%vault_eco_balance% "
                                 + "%jobsr_user_jobs%'. Use list_placeholder_expansions to see which identifiers exist. "
-                                + "Unknown placeholders come back unchanged.",
+                                + "Use dedicated statistics tools for managed identifiers. Do not retry blocked tokens.",
                         object(string("placeholders", "One or more %identifier_param% tokens", true)),
                         p -> true,
                         Msg.of("agent.activity.knowledge"),
@@ -60,6 +91,10 @@ public final class PlaceholderAdapter implements Integration {
                                     lines.add(token + " = [blocked by server privacy settings]");
                                     continue;
                                 }
+                                if (managed(lower)) {
+                                    lines.add(token + " = [managed expansion: use its dedicated tool if available]");
+                                    continue;
+                                }
                                 String value = PlaceholderAPI.setPlaceholders(context.player(), token);
                                 lines.add(token + " = " + (value.equals(token) ? "[not registered]" : value));
                             }
@@ -67,11 +102,14 @@ public final class PlaceholderAdapter implements Integration {
                         }),
                 AgentTool.of(
                         "list_placeholder_expansions",
-                        "Installed PlaceholderAPI expansion identifiers (the part before the first underscore).",
+                        "Generic PlaceholderAPI expansion identifiers (the part before the first underscore).",
                         object(),
                         p -> true,
                         null,
-                        (context, args) -> ToolResult.ok(
-                                String.join(", ", new TreeSet<>(PlaceholderAPI.getRegisteredIdentifiers())))));
+                        (context, args) -> {
+                            var names = new TreeSet<>(PlaceholderAPI.getRegisteredIdentifiers());
+                            names.removeIf(name -> MANAGED.contains(name.toLowerCase(Locale.ROOT)));
+                            return ToolResult.ok(String.join(", ", names));
+                        }));
     }
 }

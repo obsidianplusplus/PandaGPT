@@ -10,7 +10,7 @@
 
 配置文件位于 `plugins/PandaGPT/config.yml`（当前版本 `config_version: 3`）。修改后执行 `/pandaadmin reload`：插件会**先完整校验并构建新的模块**，全部成功后才替换正在运行的服务；任何错误都会保留旧服务，并在聊天与控制台说明原因。
 
-> PandaGPT 3.6.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
+> PandaGPT 3.7.0 沿用 `config_version: 3`。升级会补齐缺项，保留已配置的值。例如旧文件中 `cooldown: 5000` 仍为 5 秒，如需新默认的 1 秒，请改为 `1000`。
 
 ## 目录
 
@@ -41,6 +41,8 @@
 | `panda.agent.disabled_skills` | `[]` | | 关闭的技能，例如 `[commands, vision]` |
 
 每轮先按技能、集成、玩家权限与回合类型筛选，再按当前问题和上下文选择首批声明。默认路由不需要额外开关。可用 [技能关键词](Skills-and-Prompts.md) 提高特定工具的排序，管理员可用 `/pandaadmin status <在线玩家名>` 排查工具缺失原因。
+
+3.7.0 随包提供 135 个内置技能、426 个工具。启动或重载时先探测插件，再读取同名技能覆盖、应用 `disabled_skills` 并检查全部 `requires` 条件。筛选后最多启用 256 个技能，每个本地技能文件最多 16 KiB。多个技能可以引用同一工具。若要关闭某个插件的数据访问，请使用下方集成开关。
 
 ## 对话
 
@@ -118,7 +120,7 @@ panda:
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `panda.environment_awareness.enabled` | `true` | 控制 `nearby_entities` 和 `world_conditions` |
+| `panda.environment_awareness.enabled` | `true` | 控制 `nearby_entities`、`world_conditions`、[9 个实地查询](Field-Engineering.md)及 [14 个依赖环境的玩家分析](Player-Insights.md) |
 | `panda.environment_awareness.radius` | 20 | 附近实体查询半径上限（1–48 格） |
 | `panda.environment_awareness.max_entities` | 8 | 返回实体数量上限（0–32）。0 隐藏 `nearby_entities` |
 | `panda.environment_awareness.max_recipes` | 6 | `find_recipes` 返回配方数和 `craftable_now` 每页数量上限（0–16）。0 隐藏这两个工具 |
@@ -127,7 +129,7 @@ panda:
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `panda.vision.enabled` | `true` | 总开关。`inspect_target`、`look`、`focus_object` 和 `recall_surroundings` 均需 `pandagpt.vision`，粒子标记另需 `pandagpt.vision.debug` |
+| `panda.vision.enabled` | `true` | 场景工具与 [65 项准星检查](Sight-Checks.md)均需此开关和 `pandagpt.vision`。粒子标记另需 `pandagpt.vision.debug` |
 | `panda.vision.width` / `height` | 160 / 90 | 采样分辨率（16–320 / 16–180） |
 | `panda.vision.vertical_fov` | 70 | 垂直视场角（30–110） |
 | `panda.vision.max_distance` | 96 | 射线最远距离（8–128） |
@@ -150,23 +152,43 @@ panda:
 | `panda.vision.textures.packs` | `[assets/vanilla-26.3.zip]` | 1–8 个资源包，后面的覆盖前面的 |
 | `panda.vision.textures.cache_mib` | 64 | 解码纹理的缓存（8–256 MiB） |
 
+`focus_object`、`recall_surroundings`、`search_scene`、`inspect_pixel`、`measure_scene` 和 `compare_scene` 还需要可用的感知模块。准星专项检查在 8 格内重新读取可见目标，只返回文字。关闭 `vision.save_images` 只影响本地文件保存，不会禁止向支持视觉的模型发送场景图片。
+
 ## 功能
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `panda.features.preview_max_blocks` | 2048 | 幽灵预览的方块上限 |
-| `panda.features.preview_seconds` | 180 | 预览自动消失的秒数 |
-| `panda.features.guidance_seconds` | 600 | 粒子导航最长持续时间 |
-| `panda.features.max_reminders` | 10 | 每人提醒上限；0 关闭 |
+| `panda.features.preview_max_blocks` | 2048 | 1–8192，幽灵预览的方块上限 |
+| `panda.features.preview_seconds` | 180 | 10–1800，预览自动消失的秒数 |
+| `panda.features.guidance_seconds` | 600 | 30–3600，粒子导航最长持续时间 |
+| `panda.features.max_reminders` | 10 | 0–50，每人提醒上限；0 关闭 |
 | `panda.features.map_url` | `''` | 网页地图模板，支持 `{world}` `{x}` `{y}` `{z}`；必须以 http(s):// 开头 |
 
 ## 集成
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `panda.integrations.disabled` | `[]` | [38 个集成编号](Plugin-Integrations.md)，例如 `[bluemap, geyser]`。使用集成 ID |
-| `panda.integrations.placeholder_denylist` | `[ip, address, password, token, email, uuid]` | 变量名包含这些片段时不解析 |
-| `panda.integrations.block_history_days` | 7 | CoreProtect 最多查询的天数 |
+| `panda.integrations.disabled` | `[]` | [73 个集成编号](Plugin-Integrations.md)，其中 51 个直接对接、22 个依赖指定的 PlaceholderAPI 扩展。使用集成编号，例如 `[bluemap, geyser]` |
+| `panda.integrations.placeholder_denylist` | `[ip, address, password, token, email, uuid]` | 完整变量名包含任一片段即拒绝，忽略大小写。通用解析器逐项拒绝，专用工具任一必需字段被拦截则整体不可用 |
+| `panda.integrations.block_history_days` | 7 | CoreProtect 查询范围为 1–90 天，需 `pandagpt.blockhistory` |
+
+### 按需关闭集成
+
+将示例合并进已有的 `panda` 配置。列表会替换原值，请保留既有禁用项和隐私片段。
+
+```yaml
+panda:
+  integrations:
+    disabled: [marriagemaster, plan]
+    placeholder_denylist: [ip, address, password, token, email, uuid, punishment_count]
+  agent:
+    disabled_skills: [mypet]
+```
+
+- `marriagemaster` 关闭一个[直接对接的社区插件](Community-Plugins.md)，`plan` 关闭一个[通过 PlaceholderAPI 读取的插件](Expansion-Plugins.md)。两个专题分别需要 `pandagpt.community` 与 `pandagpt.pluginstats`，默认 OP。
+- `mypet` 在此只关闭技能。新增的 `punishment_count` 片段拦截使用该字段的查询。拒绝列表匹配变量名，无法过滤返回值中的敏感文本。
+- 把 `placeholders` 加入 `integrations.disabled` 会同时关闭通用查询和 22 个专用集成。若只需隐藏内置的通用查询技能，可把 `placeholders` 加入 `agent.disabled_skills`。专用工具仍检查各自前置条件。通用解析器始终拒绝这 22 个受管扩展前缀。
+- 修改后运行 `/pandaadmin reload`。先看 `/pandaadmin integrations`，再用 `/pandaadmin integrations Alex` 检查在线玩家，最后核对 `/pandaadmin status Alex`。更换插件 JAR 时完整重启。见[权限与排查步骤](Permissions-and-Admin.md)。
 
 ## 命令
 

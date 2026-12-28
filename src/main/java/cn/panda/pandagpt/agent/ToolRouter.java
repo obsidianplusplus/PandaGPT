@@ -49,7 +49,7 @@ public final class ToolRouter {
         for (Skill skill : skills.all()) {
             List<String> names =
                     skill.tools().stream().filter(allowed::containsKey).toList();
-            if (skill.tools().isEmpty() && !skill.keywords().isEmpty()) {
+            if (skill.tools().isEmpty()) {
                 // A guide may mention several existing tools. Only reference functions this player already has.
                 var related = FUNCTION.matcher(skills.instructions(skill, allowed.keySet()))
                         .results()
@@ -61,7 +61,7 @@ public final class ToolRouter {
                 var cues = skill.keywords().stream().map(ToolRouter::normalize).toList();
                 guides.put(skill.name(), cues);
                 groups.put(skill.name(), related);
-                localHints.add(new Hint(related, cues));
+                if (!cues.isEmpty()) localHints.add(new Hint(related, cues));
                 continue;
             }
             if (names.isEmpty()) continue;
@@ -73,13 +73,13 @@ public final class ToolRouter {
             }
             // Core tools do unrelated jobs, so only match those by their own names/descriptions.
             if (!skill.always()) {
-                Set<String> cues = words(skill.name() + " " + skill.description());
+                Set<String> cues = skills.vocabulary(skill.name() + " " + skill.description());
                 for (String name : names)
                     terms.computeIfAbsent(name, k -> new LinkedHashSet<>()).addAll(cues);
             }
         }
-        allowed.forEach((name, tool) ->
-                terms.computeIfAbsent(name, k -> new LinkedHashSet<>()).addAll(words(name + " " + tool.description())));
+        allowed.forEach((name, tool) -> terms.computeIfAbsent(name, k -> new LinkedHashSet<>())
+                .addAll(skills.vocabulary(name + " " + tool.description())));
         if (allowed.size() <= INITIAL_LIMIT) {
             selected.addAll(allowed.keySet());
             return;
@@ -162,12 +162,14 @@ public final class ToolRouter {
             score(ranking, query, 1);
             List<String> matches = ranked(ranking).stream().limit(SEARCH_LIMIT).toList();
             String normalized = normalize(query);
-            List<String> suggestions = guides.entrySet().stream()
-                    .filter(e -> e.getKey().equals(normalized)
-                            || e.getValue().stream().anyMatch(normalized::contains))
-                    .map(Map.Entry::getKey)
-                    .limit(2)
-                    .toList();
+            List<String> suggestions = guides.containsKey(normalized)
+                    ? List.of(normalized)
+                    : guides.entrySet().stream()
+                            .filter(e -> e.getKey().equals(normalized)
+                                    || e.getValue().stream().anyMatch(normalized::contains))
+                            .map(Map.Entry::getKey)
+                            .limit(2)
+                            .toList();
             if (matches.isEmpty() && !suggestions.isEmpty())
                 return ToolResult.ok("Read the guide with load_skill: " + String.join(", ", suggestions));
             if (matches.isEmpty()) {
@@ -194,12 +196,64 @@ public final class ToolRouter {
 
     // Promote a few relevant schemas for this turn only. This never runs the related tools.
     void afterRead(String name) {
+        afterRead(name, "");
+    }
+
+    // A typed first-hit material comes from the server. Model text is never parsed as a follow-up command.
+    private static List<String> closeup(String material) {
+        if (material == null || material.isBlank()) return List.of();
+        return switch (material) {
+            case "HOPPER" -> List.of("hopper_flow", "sorter_threshold");
+            case "REPEATER" -> List.of("repeater_state", "repeater_delay");
+            case "COMPARATOR" -> List.of("comparator_mode", "comparator_output", "container_signal");
+            case "REDSTONE_WIRE" -> List.of("wire_topology", "signal_reach");
+            case "DISPENSER", "DROPPER" -> List.of("dispenser_pulse");
+            case "CRAFTING_TABLE" -> List.of("craftable_now", "find_recipes");
+            case "FARMLAND" -> List.of("soil_moisture", "irrigation_grid");
+            case "CARROTS", "BEETROOTS", "WHEAT", "POTATOES", "NETHER_WART", "COCOA", "SWEET_BERRY_BUSH" ->
+                List.of("crop_stage", "farm_limits");
+            case "BEEHIVE", "BEE_NEST" -> List.of("hive_harvest");
+            case "TRIAL_SPAWNER" -> List.of("trial_phase");
+            case "VAULT" -> List.of("vault_key_match");
+            case "RESPAWN_ANCHOR" -> List.of("anchor_fuel");
+            case "CHISELED_BOOKSHELF" -> List.of("shelf_spaces");
+            case "BREWING_STAND" -> List.of("brewing_slots", "brewing_charge");
+            case "PISTON", "STICKY_PISTON" -> List.of("piston_state", "push_reaction");
+            case "COMPOSTER" -> List.of("compost_stage");
+            case "SCAFFOLDING" -> List.of("scaffold_reach");
+            case "SCULK_SHRIEKER" -> List.of("shrieker_risk", "warden_alarm");
+            case "SCULK_SENSOR", "CALIBRATED_SCULK_SENSOR" -> List.of("sensor_phase");
+            case "WATER", "LAVA" -> List.of("water_state");
+            default -> {
+                if (material.endsWith("_STAIRS")) yield List.of("stair_joint");
+                if (material.endsWith("_SLAB")) yield List.of("slab_pair");
+                if (material.endsWith("_DOOR")) yield List.of("door_hinge");
+                if (material.endsWith("_LEAVES")) yield List.of("leaf_decay");
+                if (material.endsWith("_BED")) yield List.of("bed_safety");
+                yield List.of("mining_fit", "block_lighting");
+            }
+        };
+    }
+
+    void afterRead(String name, String reference) {
         if (name.equals("look")) {
             openScene();
             return;
         }
         List<String> next = switch (name) {
-            case "locate_stack" -> List.of("pickup_capacity", "merge_stacks", "supply_checklist");
+            case "inspect_target" -> closeup(reference);
+            case "locate_stack" -> List.of("pickup_capacity", "merge_stacks", "supply_checklist", "withdraw_plan");
+            case "pack_density", "stack_conflicts" -> List.of("merge_stacks", "cargo_sort", "quick_refill");
+            case "box_manifest", "bundle_manifest" -> List.of("supply_checklist", "nested_cargo");
+            case "weapon_traits", "mining_component" -> List.of("compare_gear", "repair_inputs", "modifier_list");
+            case "wire_topology" -> List.of("signal_reach", "repeater_delay");
+            case "hopper_flow" -> List.of("sorter_threshold", "line_bottleneck");
+            case "unit_offer" -> List.of("mixed_offer", "commission_quote");
+            case "plot_chunks" -> List.of("grid_snap", "bridge_piers");
+            case "travel_waypoints" -> List.of("round_trip_time", "laser_angles");
+            case "mob_focus" -> List.of("mob_vitals", "defense_profile");
+            case "soil_moisture" -> List.of("irrigation_grid", "farm_limits");
+            case "trial_phase" -> List.of("lifesaver_stock", "armor_kit");
             case "gear_durability" -> List.of("mending_queue", "compare_gear");
             case "compare_gear" -> List.of("enchant_compatibility", "defense_profile");
             case "playerpoints_balance" -> List.of("playerpoints_budget");

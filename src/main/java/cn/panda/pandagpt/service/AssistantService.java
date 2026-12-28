@@ -437,7 +437,7 @@ public final class AssistantService implements AutoCloseable {
         Map<String, AgentTool> available;
         try {
             available = toolsFor(player, AgentTurn.Kind.CONVERSATION);
-            Map<String, String> context = variables(player, language, available);
+            Map<String, String> context = variables(player, language, available, question);
             if (plugin.memory() != null && plugin.memory().settings().enabled()) {
                 context.merge(
                         "memory",
@@ -805,7 +805,7 @@ public final class AssistantService implements AutoCloseable {
         try {
             baseline = deliveryState(player, candidate);
             available = toolsFor(player, AgentTurn.Kind.PROACTIVE);
-            Map<String, String> variables = variables(player, language, available);
+            Map<String, String> variables = variables(player, language, available, signal);
             variables.put("signal", signal);
             if (plugin.memory() != null && plugin.memory().settings().enabled()) {
                 variables.merge(
@@ -1012,14 +1012,16 @@ public final class AssistantService implements AutoCloseable {
     }
 
     // 系统提示的变量；在主线程采集，之后只作为不可变文本交给工作线程。
-    private Map<String, String> variables(Player player, String language, Map<String, AgentTool> available) {
+    private Map<String, String> variables(
+            Player player, String language, Map<String, AgentTool> available, String topic) {
         Map<String, String> variables = new LinkedHashMap<>();
         PerceptionController perception = plugin.perception();
         String personality =
                 settings.personality().replace("{{player_context}}", "").replace("{{server_command_context}}", "");
         variables.put("personality", personality);
         variables.put("language", language);
-        String capabilities = skills.catalog(available.keySet());
+        String capabilities =
+                skills.catalog(available.keySet(), topic, Math.clamp(settings.contextBudget() / 4, 800, 4800));
         if (available.containsKey("look")) {
             capabilities += "\n准星方块用 inspect_target；远处细节用 look 的 zoom，建筑配色用 clean，近处风险用 quick。刚才的画面优先复用，编号只属于同一次观察。";
             if (available.containsKey("search_scene") && plugin.perception() != null) {
@@ -1199,7 +1201,15 @@ public final class AssistantService implements AutoCloseable {
             String state;
             var pm = plugin.getServer().getPluginManager();
             if (disabled.contains(id)) state = "disabled by config";
-            else if (detected.failed().contains(id)) state = "API mismatch (see startup log)";
+            else if (spec.needsPlaceholders() && disabled.contains("placeholders"))
+                state = "disabled by config (placeholders)";
+            else if (spec.needsPlaceholders()
+                    && pm.isPluginEnabled(spec.plugin())
+                    && !pm.isPluginEnabled("PlaceholderAPI")) state = "requires PlaceholderAPI";
+            else if (detected.failed().contains(id))
+                state = spec.needsPlaceholders()
+                        ? "expansion unavailable or API mismatch (see startup log)"
+                        : "API mismatch (see startup log)";
             else if (!pm.isPluginEnabled(spec.plugin())) {
                 if (pm.getPlugin(spec.plugin()) == null) {
                     missing.add(id);

@@ -10,7 +10,7 @@
 
 The configuration lives in `plugins/PandaGPT/config.yml` (currently `config_version: 3`). After editing, run `/pandaadmin reload`: the plugin **fully validates and builds the new modules first** and swaps them in only when everything succeeds; on any error the running service is kept and the reason is shown in chat and the console.
 
-> PandaGPT 3.6.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
+> PandaGPT 3.7.0 keeps `config_version: 3`. Upgrades fill missing keys and retain existing values. An older `cooldown: 5000` still means five seconds. Set it to `1000` to use the new one-second default.
 
 ## Contents
 
@@ -41,6 +41,8 @@ See [Languages](Languages.md).
 | `panda.agent.disabled_skills` | `[]` | | Disabled skills, e.g. `[commands, vision]` |
 
 Each turn filters by skills, integrations, player permissions and turn type. The initial tool selection uses the question and conversation context automatically. Use [skill keywords](Skills-and-Prompts.md) to adjust local ranking and `/pandaadmin status <online-player>` to diagnose missing tools.
+
+3.7.0 ships with 135 built-in skills and 426 tools. Startup and reload detect plugins first, load same-name skill overrides, apply `disabled_skills` and check all `requires` entries. Up to 256 skills may remain enabled after filtering. Each local skill file is limited to 16 KiB. Multiple skills can declare the same tool. To disable access through a plugin integration, use the integration settings below.
 
 ## Conversation
 
@@ -118,7 +120,7 @@ See [Game Memory & Distillation](Game-Memory.md).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.environment_awareness.enabled` | `true` | Controls `nearby_entities` and `world_conditions` |
+| `panda.environment_awareness.enabled` | `true` | Controls `nearby_entities`, `world_conditions`, [9 field queries](Field-Engineering.md) and [14 environment-dependent player insights](Player-Insights.md) |
 | `panda.environment_awareness.radius` | 20 | Maximum nearby entity radius (1–48 blocks) |
 | `panda.environment_awareness.max_entities` | 8 | Entity result cap (0–32). Zero hides `nearby_entities` |
 | `panda.environment_awareness.max_recipes` | 6 | Recipe cap for `find_recipes` and page size for `craftable_now` (0–16). Zero hides both tools |
@@ -127,7 +129,7 @@ See [Game Memory & Distillation](Game-Memory.md).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.vision.enabled` | `true` | Master switch. `inspect_target`, `look`, `focus_object` and `recall_surroundings` require `pandagpt.vision`. Particle outlines additionally require `pandagpt.vision.debug` |
+| `panda.vision.enabled` | `true` | Scene tools and [65 crosshair checks](Sight-Checks.md) require this switch and `pandagpt.vision`. Particle outlines additionally require `pandagpt.vision.debug` |
 | `panda.vision.width` / `height` | 160 / 90 | Capture resolution (16–320 / 16–180) |
 | `panda.vision.vertical_fov` | 70 | Vertical field of view (30–110) |
 | `panda.vision.max_distance` | 96 | Max ray distance (8–128) |
@@ -150,23 +152,43 @@ See [Game Memory & Distillation](Game-Memory.md).
 | `panda.vision.textures.packs` | `[assets/vanilla-26.3.zip]` | 1–8 packs; later ones override earlier ones |
 | `panda.vision.textures.cache_mib` | 64 | Decoded texture cache (8–256 MiB) |
 
+`focus_object`, `recall_surroundings`, `search_scene`, `inspect_pixel`, `measure_scene` and `compare_scene` also require active perception. Specialized crosshair checks re-read a visible target within eight blocks and return text only. Disabling `vision.save_images` controls local storage only. Scene images can still reach a vision-capable provider.
+
 ## Features
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.features.preview_max_blocks` | 2048 | Ghost preview block cap |
-| `panda.features.preview_seconds` | 180 | Seconds before a preview disappears |
-| `panda.features.guidance_seconds` | 600 | Max particle guidance time |
-| `panda.features.max_reminders` | 10 | Reminders per player; 0 disables |
+| `panda.features.preview_max_blocks` | 2048 | Ghost preview block cap (1–8192) |
+| `panda.features.preview_seconds` | 180 | Seconds before a preview disappears (10–1800) |
+| `panda.features.guidance_seconds` | 600 | Max particle guidance time (30–3600 seconds) |
+| `panda.features.max_reminders` | 10 | Reminders per player (0–50). Zero disables reminders |
 | `panda.features.map_url` | `''` | Web-map template with `{world}` `{x}` `{y}` `{z}`; must start with http(s):// |
 
 ## Integrations
 
 | Key | Default | Meaning |
 |---|---|---|
-| `panda.integrations.disabled` | `[]` | Use [integration IDs](Plugin-Integrations.md) such as `[bluemap, geyser]`. 38 supported |
-| `panda.integrations.placeholder_denylist` | `[ip, address, password, token, email, uuid]` | Placeholders containing these fragments are not resolved |
-| `panda.integrations.block_history_days` | 7 | Days of CoreProtect history |
+| `panda.integrations.disabled` | `[]` | [73 integration IDs](Plugin-Integrations.md), covering 51 direct APIs and 22 integrations using specific PlaceholderAPI expansions. Use IDs such as `[bluemap, geyser]` |
+| `panda.integrations.placeholder_denylist` | `[ip, address, password, token, email, uuid]` | Case-insensitive substring match against the entire token. Generic lookups reject matching tokens individually. A dedicated tool becomes unavailable if any required field matches |
+| `panda.integrations.block_history_days` | 7 | CoreProtect history window of 1–90 days. Requires `pandagpt.blockhistory` |
+
+### Disabling selected integrations
+
+Merge this into the existing `panda` section. Lists replace the old values. Retain previous exclusions and privacy fragments.
+
+```yaml
+panda:
+  integrations:
+    disabled: [marriagemaster, plan]
+    placeholder_denylist: [ip, address, password, token, email, uuid, punishment_count]
+  agent:
+    disabled_skills: [mypet]
+```
+
+- `marriagemaster` disables a [direct community integration](Community-Plugins.md). `plan` disables one [integration using PlaceholderAPI](Expansion-Plugins.md). These groups respectively require `pandagpt.community` and `pandagpt.pluginstats`, both OP by default.
+- Here `mypet` disables just the skill. Adding `punishment_count` blocks queries requiring that field. The denylist matches token names and cannot filter sensitive text inside returned values.
+- Add `placeholders` to `integrations.disabled` to disable generic resolution and all 22 specialized integrations. To hide only the built-in generic skill, use `agent.disabled_skills` instead. Dedicated tools still check their own prerequisites. The generic resolver always rejects the 22 managed expansion prefixes.
+- Run `/pandaadmin reload` after edits. Compare `/pandaadmin integrations` with `/pandaadmin integrations Alex` for an online player, then check `/pandaadmin status Alex`. Restart after changing plugin JARs. See [permissions and diagnostics](Permissions-and-Admin.md).
 
 ## Commands
 

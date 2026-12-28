@@ -78,6 +78,8 @@ panda:
   integrations:
     disabled: [] # 不启用的外部插件集成：economy placeholders ranks regions claims towny lands essentials block-history mcmmo auraskills citizens shopkeepers quests bentobox itemsadder oraxen jobs multiverse
     # worldedit bluemap dynmap squaremap plotsquared gsit libsdisguises viaversion geyser floodgate tab protocollib voicechat playerpoints excellenteconomy cmi mythicmobs mmoitems superiorskyblock
+    # 直接对接 huskclaims huskhomes husktowns residence griefdefender advancedregionmarket parties marriagemaster ultracosmetics minepacks slimefun breweryx bolt
+    # 需同时启用 placeholders 和对应扩展 advancedachievements ajparkour alonsolevels autorank basicquests beautyquests bedwars1058 combatlogx deluxecombat dungeonsxl mobhunting mypet parkour pvpmanager rankup screamingbedwars statz tntrun votingplugin minechess spark plan
     placeholder_denylist: ['ip', 'address', 'password', 'token', 'email', 'uuid'] # 包含这些片段的变量一律不解析，防止泄露隐私。
     block_history_days: 7 # CoreProtect 方块记录最多查询的天数（需要 pandagpt.blockhistory 权限）。
   model_selection:

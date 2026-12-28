@@ -46,6 +46,27 @@ class ToolRouterTest {
     }
 
     @Test
+    void aGuideWithoutKeywordsRemainsDiscoverableByName() {
+        var result = route("你好").route("find_tools", arg("query", "redstone"));
+        assertTrue(result.content().contains("load_skill: redstone"), result.content());
+    }
+
+    @Test
+    void closeInspectionPromotesPermittedToolsOnlyAfterAnActualRead() {
+        tools.remove("sorter_threshold");
+        var router = route("你好");
+        var original = names(router);
+        router.afterRead("inspect_target", "");
+        assertEquals(original, names(router));
+        router.afterRead("inspect_target", "HOPPER");
+        assertTrue(names(router).contains("hopper_flow"));
+        assertFalse(names(router).contains("sorter_threshold"));
+        assertFalse(names(router).contains("crop_stage"));
+        router.afterRead("inspect_target", "WHEAT");
+        assertTrue(names(router).contains("crop_stage"));
+    }
+
+    @Test
     void paraphrasesDiscoveryAndRelatedReadsRespectAuthorization() {
         assertTrue(names(route("我现在还能装多少组石头啊")).contains("pickup_capacity"));
         assertTrue(names(route("离世界边界多远")).contains("border_clearance"));

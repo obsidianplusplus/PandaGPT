@@ -14,12 +14,12 @@
 
 [![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-25-e76f00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-3.6.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
+[![Version](https://img.shields.io/badge/version-3.7.0-2ea44f?style=flat-square)](https://github.com/obsidianplusplus/PandaGPT)
 [![Build](https://img.shields.io/github/actions/workflow/status/obsidianplusplus/PandaGPT/build.yml?style=flat-square&label=build)](https://github.com/obsidianplusplus/PandaGPT/actions)
 <br/>
 ![Providers](https://img.shields.io/badge/provider_presets-20%2Bcustom-8957e5?style=flat-square)
-![Integrations](https://img.shields.io/badge/plugin_integrations-38-d29922?style=flat-square)
-![Skills](https://img.shields.io/badge/skills-80-0a7ea4?style=flat-square)
+![Integrations](https://img.shields.io/badge/plugin_integrations-73-d29922?style=flat-square)
+![Skills](https://img.shields.io/badge/skills-135-0a7ea4?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-12-cf222e?style=flat-square)
 
 [✨ Highlights](#-highlights) · [🎬 Demo](#-a-conversation) · [🚀 Quick start](#-quick-start) · [🤖 Models](#-supported-models) · [🧩 Features](#-features) · [🔌 Plugins](#-plugin-ecosystem) · [📚 Wiki](docs/wiki/en/Home.md) · [📝 Changelog](CHANGELOG.en.md)
@@ -41,7 +41,7 @@ Try `panda help me get home` or `@Panda! What is this?`. Send `panda chat mode` 
 <td width="33%" valign="top">
 
 ### 🧠 A real agent
-The first turn selects a small set from 166 tools and 80 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
+The first turn selects a small set from 426 tools and 135 skills using permissions, the current task and recent conversation. The model can discover more permitted tools during the turn. A session runtime lets the model maintain a plan, interpret current activity and schedule bounded rechecks by time or changed state.
 
 </td>
 <td width="33%" valign="top">
@@ -61,7 +61,7 @@ Proactive tips are checked before they're sent, strictly rate-limited and dedupl
 <td valign="top">
 
 ### 🔌 Knows your server
-Hooks into 38 plugins such as Vault, LuckPerms, WorldGuard, Towny and Essentials, and reaches many more through PlaceholderAPI.
+Includes 51 direct plugin integrations and 22 expansion profiles for claims, research, quests, minigames, statistics and performance.
 
 </td>
 <td valign="top">
@@ -73,21 +73,23 @@ Every state change needs the player's confirmation and runs as that player. Work
 </tr>
 </table>
 
-## 3.6.0 · Find tools that are available to you
+## 3.7.0 · Inspect, calculate and look up plugin data
 
-This release adds **71 tools, 19 integrations and 27 skills**. The 22 player tools and 17 field and engineering tools work without third-party plugins. Another 32 tools depend on installed integrations.
+This release adds **260 tools, 55 skills and 35 plugin integrations**. Of the new tools, 176 work without third-party plugins and 84 depend on optional integrations. Examples, skills and the two discovery functions are counted separately.
 
-| In chat | Result |
-|---|---|
-| `panda tools` or `panda tools 2` | Browse six eligible examples per page. Click to fill the chat input |
-| `panda tools redstone` or `panda tools WorldEdit` | Search by topic or browse a specific integration. Hover over a prompt for its tool ID |
-| `panda plugins` | List integrations with usable tools. Click a name and send to see its examples |
-| `panda which stacks can I merge to free space?` | Get a suggested sequence and space estimate. You move the items yourself |
-| `panda how many blocks per layer for a radius 12 dome?` | Estimate each layer and the total number of blocks |
+| Guide | New tools | Try it in chat |
+|---|---:|---|
+| [Player insights](docs/wiki/en/Player-Insights.md) | 64 | `panda Which of my cobblestone stacks differ in metadata?` |
+| [Crosshair checks](docs/wiki/en/Sight-Checks.md) | 65 | Aim at a hopper within eight blocks and ask `panda Is this hopper enabled and where does it feed?` |
+| [Local calculators](docs/wiki/en/Local-Calculators.md) | 47 | `panda calc round_robin 9 3 12` gives 36 games, nine rounds and 216 minutes with synchronized rounds and no changeover |
+| [13 direct adapters](docs/wiki/en/Community-Plugins.md) | 31 | `panda Have I unlocked the research for this Slimefun item?` |
+| [22 expansion profiles](docs/wiki/en/Expansion-Plugins.md) | 53 | `panda Check my ping trend in Plan` requires the target plugin, PlaceholderAPI and its expansion |
 
-Menu browsing runs locally. Sending an actual question lets the model choose permitted tools. Admins can run `/pandaadmin integrations PlayerName` to check detection and access. Menu labels cover 12 languages. Examples use Chinese or English.
+Use `panda tools new` to browse eligible additions, `panda plugins` to filter by plugin and `panda calc` to select a template and edit its numbers. These menus and explicit calculations run locally. Free-form questions use the configured model and may send tool results to that provider.
 
-[Offline handbook in Chinese](docs/handbook-3.6.0.zh.html) (download and open in a browser) · [166 tools and parameters](docs/wiki/en/Tool-Reference.md) · [Player tools](docs/wiki/en/Player-Workbench.md) · [Field and engineering](docs/wiki/en/Field-Engineering.md) · [Maps and selections](docs/wiki/en/Atlas-Plugins.md) · [Clients and voice](docs/wiki/en/Network-Plugins.md) · [Economy and RPG](docs/wiki/en/Gameplay-Plugins.md) · [All integrations](docs/wiki/en/Plugin-Integrations.md)
+Check an online player with `/pandaadmin integrations PlayerName`. Both new permissions default to operators. The 13 direct adapters require `pandagpt.community` and applicable upstream permissions. The 22 profiles require `pandagpt.pluginstats` and reserve their identifiers for the dedicated tools.
+
+[Offline handbook in Chinese](docs/handbook-3.7.0.zh.html) · [426 tools and parameters](docs/wiki/en/Tool-Reference.md) · [All 73 integrations](docs/wiki/en/Plugin-Integrations.md) · [Upgrade steps](docs/wiki/en/Installation.md)
 
 ## Vision in 3.5.0
 
@@ -150,7 +152,7 @@ Keep your data folder and replace the old JAR while the server is stopped. Run `
 
 > Requirements: **Paper 26.3** · **Java 25** · an API key for a model with tool calling
 
-**1. Install**: put `PandaGPT-3.6.0.jar` in `plugins/` and restart.
+**1. Install**: put `PandaGPT-3.7.0.jar` in `plugins/` and restart.
 
 **2. Add a key**: edit `plugins/PandaGPT/config.yml`
 
@@ -234,23 +236,19 @@ Models without image input work too: with `vision` off, vision results reach the
 
 ## 🔌 Plugin ecosystem
 
-Install a plugin and it just works; missing plugins hide themselves. No configuration:
+The [integration matrix](docs/wiki/en/Plugin-Integrations.md) lists switches, requirements and examples. There are 51 direct integrations including PlaceholderAPI itself, plus 22 profiles that use named expansions.
 
-| 💰 Vault | 🧩 PlaceholderAPI | 🎖️ LuckPerms | 🛡️ WorldGuard | 🏡 GriefPrevention | 🏰 Towny |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| **🗺️ Lands** | **🏠 EssentialsX** | **🕵️ CoreProtect** | **⚔️ mcMMO** | **✨ AuraSkills** | **🧑 Citizens** |
-| **🛒 Shopkeepers** | **📜 Quests** | **🏝️ BentoBox** | **🎨 ItemsAdder** | **🧰 Oraxen** | **⛏️ Jobs Reborn** |
-| **🌐 Multiverse-Core 5** | **➕ PAPI expansions** | | | | |
-
-Native adapters now cover NPCs, shop trading sessions, quest stages, islands, custom items, professions and multiple worlds. Other gameplay plugins can still use PlaceholderAPI and server docs. 📖 [Plugin Integrations](docs/wiki/en/Plugin-Integrations.md)
+- [New direct integrations](docs/wiki/en/Community-Plugins.md) · HuskClaims, HuskHomes, HuskTowns, Residence, GriefDefender, AdvancedRegionMarket, Parties, MarriageMaster, UltraCosmetics, Minepacks, Slimefun, BreweryX, Bolt
+- [New expansion profiles](docs/wiki/en/Expansion-Plugins.md) · AdvancedAchievements, ajParkour, AlonsoLevels, Autorank, BasicQuests, BeautyQuests, BedWars1058, CombatLogX, DeluxeCombat, DungeonsXL, MobHunting, MyPet, Parkour, PvPManager, Rankup, ScreamingBedWars, Statz, TNTRun_reloaded, VotingPlugin, MineChess, spark, Plan
+- Existing integrations include [maps and selections](docs/wiki/en/Atlas-Plugins.md), [clients and voice](docs/wiki/en/Network-Plugins.md), [economy and custom items](docs/wiki/en/Gameplay-Plugins.md), claims, permissions and quests.
 
 ## 🏗️ How it works
 
 ```mermaid
 flowchart LR
     P["🎮 Player talks"] --> A["🧠 Agent<br/>system prompt + skill catalog"]
-    A -->|load_skill| S["📜 80 skills"]
-    A -->|tool calls| T["🛠️ 166 tools<br/>bounded concurrent reads"]
+    A -->|load_skill| S["📜 135 skills"]
+    A -->|tool calls| T["🛠️ 426 tools<br/>bounded concurrent reads"]
     T --> W["🌍 World · inventory · memory"]
     T --> I["🔌 Plugin APIs"]
     T --> V["👁️ Vision"]
@@ -327,6 +325,8 @@ flowchart LR
 | `pandagpt.vision` | OP | Vision and background observation |
 | `pandagpt.vision.debug` | OP | Debug particles |
 | `pandagpt.blockhistory` | OP | CoreProtect lookups |
+| `pandagpt.community` | OP | Queries for 13 direct integrations, subject to upstream permissions |
+| `pandagpt.pluginstats` | OP | Personal or aggregate data from 22 specific PlaceholderAPI expansions |
 | `pandagpt.admin` | OP | `/pandaadmin reload · status · models · model · clearchat` |
 
 ## 🛠️ Building
@@ -335,7 +335,7 @@ flowchart LR
 mvn --batch-mode --no-transfer-progress clean verify
 ```
 
-Output: `target/PandaGPT-3.6.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
+Output: `target/PandaGPT-3.7.0.jar`. 📖 [Development](docs/wiki/en/Development.md)
 
 ---
 

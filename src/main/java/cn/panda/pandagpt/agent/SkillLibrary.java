@@ -36,91 +36,151 @@ import java.util.regex.Pattern;
  * <p>数据目录 skills/ 中的同名文件覆盖内置技能，新文件名即新增技能（可以只有说明、不带工具）。线程：实例不可变。
  */
 public final class SkillLibrary {
+    public static final Set<String> RELEASE_SKILLS = Collections.unmodifiableSet(new java.util.LinkedHashSet<>(List.of(
+            "sight-farming",
+            "sight-wiring",
+            "sight-build",
+            "sight-adventure",
+            "sight-stations",
+            "sight-ranch",
+            "sight-encounter",
+            "site-layout",
+            "shape-studio",
+            "supply-line",
+            "market-plans",
+            "timing-lab",
+            "insight-advancement",
+            "insight-collection",
+            "insight-components",
+            "insight-kit",
+            "insight-pack",
+            "insight-records",
+            "insight-vitals",
+            "insight-world",
+            "huskclaims",
+            "huskhomes",
+            "husktowns",
+            "residence",
+            "griefdefender",
+            "advancedregionmarket",
+            "parties",
+            "marriagemaster",
+            "ultracosmetics",
+            "minepacks",
+            "slimefun",
+            "breweryx",
+            "bolt",
+            "advancedachievements",
+            "ajparkour",
+            "alonsolevels",
+            "autorank",
+            "basicquests",
+            "beautyquests",
+            "bedwars1058",
+            "combatlogx",
+            "deluxecombat",
+            "dungeonsxl",
+            "mobhunting",
+            "mypet",
+            "parkour",
+            "pvpmanager",
+            "rankup",
+            "screamingbedwars",
+            "statz",
+            "tntrun",
+            "votingplugin",
+            "minechess",
+            "spark",
+            "plan")));
     /** 内置技能，对应 JAR 中的 skills/&lt;名称&gt;.md。 */
-    public static final List<String> BUILT_IN = List.of(
-            "panda",
-            "expeditions",
-            "portals",
-            "materials",
-            "storage",
-            "rescue",
-            "outpost",
-            "logistics",
-            "projects",
-            "coaching",
-            "barter",
-            "auraskills",
-            "bentobox",
-            "citizens",
-            "itemsadder",
-            "jobs",
-            "multiverse",
-            "oraxen",
-            "quests",
-            "shopkeepers",
-            "block-history",
-            "building",
-            "claims",
-            "combat",
-            "commands",
-            "crafting",
-            "economy",
-            "enchanting",
-            "essentials",
-            "exploration",
-            "farming",
-            "goals",
-            "items",
-            "journal",
-            "lands",
-            "mcmmo",
-            "game-memory",
-            "navigation",
-            "new-player",
-            "notes",
-            "placeholders",
-            "places",
-            "quests-and-jobs",
-            "ranks",
-            "redstone",
-            "regions",
-            "reminders",
-            "server-guide",
-            "survival",
-            "teleport",
-            "towny",
-            "trading",
-            "vision",
-            "worldedit",
-            "bluemap",
-            "dynmap",
-            "squaremap",
-            "plotsquared",
-            "gsit",
-            "libsdisguises",
-            "viaversion",
-            "geyser",
-            "floodgate",
-            "tab",
-            "protocollib",
-            "voicechat",
-            "playerpoints",
-            "excellenteconomy",
-            "cmi",
-            "mythicmobs",
-            "mmoitems",
-            "superiorskyblock",
-            "field-survey",
-            "orienteering",
-            "construction",
-            "circuits",
-            "pack-audit",
-            "enchant-lab",
-            "combat-kit",
-            "player-coach");
+    public static final List<String> BUILT_IN = java.util.stream.Stream.concat(
+                    List.of(
+                            "panda",
+                            "expeditions",
+                            "portals",
+                            "materials",
+                            "storage",
+                            "rescue",
+                            "outpost",
+                            "logistics",
+                            "projects",
+                            "coaching",
+                            "barter",
+                            "auraskills",
+                            "bentobox",
+                            "citizens",
+                            "itemsadder",
+                            "jobs",
+                            "multiverse",
+                            "oraxen",
+                            "quests",
+                            "shopkeepers",
+                            "block-history",
+                            "building",
+                            "claims",
+                            "combat",
+                            "commands",
+                            "crafting",
+                            "economy",
+                            "enchanting",
+                            "essentials",
+                            "exploration",
+                            "farming",
+                            "goals",
+                            "items",
+                            "journal",
+                            "lands",
+                            "mcmmo",
+                            "game-memory",
+                            "navigation",
+                            "new-player",
+                            "notes",
+                            "placeholders",
+                            "places",
+                            "quests-and-jobs",
+                            "ranks",
+                            "redstone",
+                            "regions",
+                            "reminders",
+                            "server-guide",
+                            "survival",
+                            "teleport",
+                            "towny",
+                            "trading",
+                            "vision",
+                            "worldedit",
+                            "bluemap",
+                            "dynmap",
+                            "squaremap",
+                            "plotsquared",
+                            "gsit",
+                            "libsdisguises",
+                            "viaversion",
+                            "geyser",
+                            "floodgate",
+                            "tab",
+                            "protocollib",
+                            "voicechat",
+                            "playerpoints",
+                            "excellenteconomy",
+                            "cmi",
+                            "mythicmobs",
+                            "mmoitems",
+                            "superiorskyblock",
+                            "field-survey",
+                            "orienteering",
+                            "construction",
+                            "circuits",
+                            "pack-audit",
+                            "enchant-lab",
+                            "combat-kit",
+                            "player-coach")
+                            .stream(),
+                    RELEASE_SKILLS.stream())
+            .toList();
 
     private static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,31}");
-    private static final int MAX_SKILLS = 128;
+    private static final int MAX_SKILLS = 256;
     private static final int MAX_BYTES = 16384;
 
     private static final Pattern FUNCTION_NAME = Pattern.compile("[a-z][a-z0-9_]*");
@@ -303,8 +363,21 @@ public final class SkillLibrary {
 
     /** 目录基于当前玩家的权限和本回合类型，路由缩减不改变授权范围。 */
     public String catalog(Set<String> available) {
+        return catalog(available, "", Integer.MAX_VALUE);
+    }
+
+    // Keep the index with the library instance. Reloading discards it and player inputs are never cached.
+    private final Map<String, Set<String>> vocabulary = new java.util.concurrent.ConcurrentHashMap<>();
+
+    Set<String> vocabulary(String definition) {
+        return vocabulary.computeIfAbsent(definition, key -> Set.copyOf(ToolRouter.words(key)));
+    }
+
+    /** Budget only optional descriptions. Loading a skill or running discovery still uses every authorized tool. */
+    public String catalog(Set<String> available, String topic, int maxOptionalChars) {
         StringBuilder always = new StringBuilder();
         StringBuilder optional = new StringBuilder();
+        Map<Skill, String> lines = new LinkedHashMap<>();
         for (Skill skill : skills.values()) {
             if (!visible(skill, available)) continue;
             if (skill.always()) {
@@ -314,12 +387,35 @@ public final class SkillLibrary {
                         .append(instructions(skill, available))
                         .append('\n');
             } else {
-                optional.append("- ")
-                        .append(skill.name())
-                        .append(": ")
-                        .append(summary(skill, available))
-                        .append('\n');
+                String line = "- " + skill.name() + ": " + summary(skill, available) + "\n";
+                lines.put(skill, line);
+                optional.append(line);
             }
+        }
+        if (optional.length() > maxOptionalChars) {
+            String query = ToolRouter.normalize(topic);
+            Map<String, Integer> scores = ToolExamples.scores(query, available, true);
+            Map<Skill, Integer> rank = new LinkedHashMap<>();
+            for (Skill skill : lines.keySet()) {
+                int score = 0;
+                for (String name : skill.tools()) {
+                    if (!available.contains(name)) continue;
+                    score = Math.max(score, query.equals(name) ? 500 : scores.getOrDefault(name, 0));
+                }
+                if (query.equals(skill.name()) || skill.requires().contains(query)) score = 1000;
+                else if (skill.keywords().stream().map(ToolRouter::normalize).anyMatch(query::contains)) score += 30;
+                rank.put(skill, score);
+            }
+            optional.setLength(0);
+            int skipped = 0;
+            for (var entry : rank.entrySet().stream()
+                    .sorted(Map.Entry.<Skill, Integer>comparingByValue().reversed())
+                    .toList()) {
+                String line = lines.get(entry.getKey());
+                if (optional.length() + line.length() <= maxOptionalChars) optional.append(line);
+                else skipped++;
+            }
+            optional.append("另有 ").append(skipped).append(" 项，按目的调用 find_tools 搜索。\n");
         }
         if (!available.contains("look")) always.append("\n本轮不能获取新画面。不要声称看到了屏幕中的对象。\n");
         if (!available.contains("propose_command")) always.append("\n本轮不能代玩家提案或执行新命令。\n");

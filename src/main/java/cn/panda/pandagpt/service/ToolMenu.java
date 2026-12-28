@@ -21,11 +21,16 @@ final class ToolMenu {
     private ToolMenu() {}
 
     static boolean handles(String text) {
-        return PLUGINS.contains(text.toLowerCase(Locale.ROOT))
+        return ProjectMenu.handles(text)
+                || PLUGINS.contains(text.toLowerCase(Locale.ROOT))
                 || SEARCH.matcher(text).matches();
     }
 
     static void show(Player p, String trigger, String input, SkillLibrary skills, Set<String> allowed) {
+        if (ProjectMenu.handles(input)) {
+            ProjectMenu.show(p, trigger, input, skills, allowed);
+            return;
+        }
         var match = SEARCH.matcher(input);
         var chips = Component.text();
         if (!match.matches()) {
@@ -48,7 +53,13 @@ final class ToolMenu {
                 .filter(s -> s.plugin().equalsIgnoreCase(query) || s.id().equalsIgnoreCase(query))
                 .findFirst();
         List<ToolExamples.Example> results;
-        if (integration.isPresent()) {
+        if (Set.of("新增", "新版", "new").contains(query.toLowerCase(Locale.ROOT))) {
+            var scope = new HashSet<String>();
+            for (var skill : skills.all())
+                if (SkillLibrary.RELEASE_SKILLS.contains(skill.name())) scope.addAll(skill.tools());
+            scope.retainAll(allowed);
+            results = ToolExamples.find("", scope, skills);
+        } else if (integration.isPresent()) {
             String id = integration.get().id();
             var scope = new HashSet<String>();
             for (var skill : skills.all()) if (skill.requires().contains(id)) scope.addAll(skill.tools());
@@ -72,6 +83,9 @@ final class ToolMenu {
         if (page > 1) chips.append(ChatMenu.option("← " + (page - 1), trigger + " tools " + (page - 1) + tail, false));
         if (page < pages)
             chips.append(ChatMenu.option((page + 1) + " →", trigger + " tools " + (page + 1) + tail, false));
+        if (cn.panda.pandagpt.agent.tools.ProjectTools.plans().stream().anyMatch(v -> allowed.contains(v.id())))
+            chips.append(ChatMenu.option(zh ? "本地试算" : "Calc", trigger + " calc", false));
+        chips.append(ChatMenu.option(zh ? "新增" : "New", trigger + " tools new", false));
         p.sendMessage(chips.append(ChatMenu.option(Lang.text(p, "toolbox.ecosystem"), trigger + " plugins", false))
                 .build());
     }

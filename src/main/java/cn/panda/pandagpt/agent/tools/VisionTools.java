@@ -27,7 +27,19 @@ public final class VisionTools {
                         null,
                         (context, args) -> plugin.vision()
                                 .inspectTarget(context.player())
-                                .thenApply(capture -> ToolResult.ok(capture.summary()))),
+                                .thenApply(capture -> {
+                                    var observation = capture.observation();
+                                    if (observation == null
+                                            || observation.surfaces() == null
+                                            || observation.surfaces().objects().isEmpty())
+                                        return ToolResult.ok(capture.summary());
+                                    var front = observation.surfaces().objects().getFirst();
+                                    return new ToolResult(
+                                            capture.summary(),
+                                            null,
+                                            ToolResult.State.READ,
+                                            front.distance() <= 8 ? front.material() : "");
+                                })),
                 AgentTool.async(
                         "look",
                         "Look through the player's eyes using server rays. For a whole scene, relative positions, visible threats, building critique or changes. "

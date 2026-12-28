@@ -49,9 +49,11 @@ sequenceDiagram
 
 ### 工具怎样选出来
 
-3.6.0 先根据已启用技能、插件适配、当前回合和玩家权限生成可用目录，再选择首批工具。首步最多声明 12 个业务工具，另有 `load_skill` 和 `find_tools`。可用工具较少时全部声明。排序综合当前问题、多语言线索、自定义技能关键词、短追问的上一条问题、最近成功使用的工具和当前任务。待确认命令的响应工具及主动回合的静默工具在可用时优先保留。
+3.7.0 先根据已启用技能、插件适配、当前回合和玩家权限生成可用目录，再选择首批工具。首步最多声明 12 个业务工具，另有 `load_skill` 和 `find_tools`。可用工具较少时全部声明。排序综合当前问题、多语言线索、自定义技能关键词、短追问的上一条问题、最近成功使用的工具和当前任务。待确认命令的响应工具及主动回合的静默工具在可用时优先保留。
 
 例如“带我回家，顺便看看钱够不够”可以同时命中导航和经济工具。模型还可以读技能或按任务搜索，在下一步获得更多声明。首批排序只影响展示顺序和范围，工具执行仍要经过服务端授权与参数校验。没有权限的工具无法通过搜索解锁。
+
+可选技能简介的字符上限为 `panda.context_char_budget` 的四分之一，最少 800、最多 4,800。默认总预算 16,000 字符，对应 4,000 字符的可选简介。超出时，系统按本次提问或主动信号的相关度选择能完整放下的条目，并注明省略数量。常驻说明单独保留。`find_tools` 和 `load_skill` 仍可访问本轮完整的授权范围。
 
 回合内记录工具成功、错误和已提交的更改。对于部分常见的实时查询漏查或无回执的成功表述，有余量时会要求模型补查或更正。这些检查无法覆盖所有自然语言表达。
 
@@ -84,15 +86,112 @@ AI 可以选择延迟复查（`timer`）或等待可观测状态变化（`state_
 - 本地 BM25 索引使用工具 ID、中英文问法和别名匹配任务。文本经过 Unicode 规范化和大小写处理，中文使用相邻双字片段。模型侧排序还合并技能关键词、工具描述、最近问题和正在进行的目标。检索本身不请求向量服务。
 - 短追问会参考上一条消息。近期的工具名按完整 ID 处理，避免把 `update_plan` 拆成两个普通关键词。上一轮的结果需要重新确认时，仍须读取当前数据。
 - 成功读取背包槽位后，可继续查看容量、可合并堆叠和物资缺口。读取选区后，可以继续估算材料。单回合这类关联最多补充 6 项授权声明，视觉场景另有专用展开规则。添加声明不执行工具。
+- `inspect_target` 成功命中方块后，服务端按首个命中方块的材质推荐后续工具。例如，漏斗可带出 `hopper_flow` 和 `sorter_threshold`，酿造台可带出 `brewing_slots` 和 `brewing_charge`。它们只占用本轮剩余的关联声明名额，仍需授权和单独调用。再次检查前请保持准星不动。
 - `panda 功能` 在当前玩家的可用工具中检索示例，精确插件名或集成编号只浏览该插件。目录不调用模型。点击只会填写输入框，仍需玩家发送。技能说明和实际权限优先于目录示例。
 
 ## 🛠️ 工具一览
 
-3.6.0 内置 80 个技能。下表列出 166 个可注册工具和两个发现工具。普通工具需由启用的技能列入 `tools`。插件工具还依赖适配器与权限。四个运行时工具跟随 `panda.agent.runtime.enabled` 和核心 `panda` 技能，即使旧版自定义核心技能未列出它们也可用。复查仍需满足主动辅助条件。
+3.7.0 内置 135 个技能。下表列出 426 个可注册工具和两个发现工具。普通工具需由启用的技能列入 `tools`。插件工具还依赖适配器与权限。四个运行时工具跟随 `panda.agent.runtime.enabled` 和核心 `panda` 技能，即使旧版自定义核心技能未列出它们也可用。复查仍需满足主动辅助条件。
+
+[426 项工具与参数](Tool-Reference.md) · [技能与提示词](Skills-and-Prompts.md) · [插件集成](Plugin-Integrations.md) · [视觉与感知](Vision-and-Perception.md)
+
+### 3.7.0 新增工具
+
+新增 **55 个技能、260 个工具**。其中 20 个通用技能提供 176 个工具，另有 35 个插件技能提供 84 个只读工具。每行示例对应本行第一个工具。点击专题查看使用条件、边界和排错步骤。
+
+#### [准星实况检查](Sight-Checks.md)（65 项）
+
+对准八格内的方块或实体。每次调用重新读取目标，移动准星会影响结果。需开启视觉并授予 `pandagpt.vision`。
+
+| 技能 | 工具 | 示例 |
+|---|---|---|
+| `sight-farming` | `crop_stage`, `soil_moisture`, `hive_harvest`, `compost_stage`, `sapling_stage`, `leaf_decay`, `egg_hatch`, `ghast_hydration`, `pickle_light` | 对着这株小麦看现在能收了吗？ |
+| `sight-wiring` | `wire_topology`, `repeater_state`, `comparator_mode`, `piston_state`, `hopper_flow`, `crafter_cycle`, `detector_output`, `tripwire_alarm`, `bulb_latch`, `sensor_phase`, `dispenser_pulse`, `rail_junction` | 这根红石粉接了哪几面，有信号吗？ |
+| `sight-build` | `mining_fit`, `push_reaction`, `mount_faces`, `collision_fit`, `block_lighting`, `water_state`, `scaffold_reach`, `stair_joint`, `slab_pair`, `door_hinge`, `wall_posts`, `snow_depth` | 手里这把工具适合挖准星的方块吗？ |
+| `sight-adventure` | `trial_phase`, `vault_key_match`, `shrieker_risk`, `anchor_fuel`, `frame_eye`, `brush_progress`, `campfire_smoke`, `bed_safety` | 眼前的试炼刷怪笼是哪个阶段，不祥吗？ |
+| `sight-stations` | `brewing_slots`, `shelf_spaces`, `cake_portions`, `candle_cluster`, `lectern_readout`, `bell_mount` | 酿造台还空几个瓶位，是哪几个？ |
+| `sight-ranch` | `animal_breeding`, `animal_food`, `pet_bond`, `sheep_wool`, `bee_return`, `goat_horns`, `llama_cargo`, `turtle_nesting`, `wolf_mood` | 这只动物现在能繁殖吗，还要等多久？ |
+| `sight-encounter` | `mob_focus`, `mob_vitals`, `creeper_fuse`, `villager_career`, `zombie_cure`, `allay_duplicate`, `piglin_conversion`, `golem_condition`, `entity_opening` | 准星这只怪仇恨在我身上吗？ |
+
+#### [本地试算与规划](Local-Calculators.md)（47 项）
+
+按输入参数计算。`panda 试算` 可以直接查看模板。`panda calc plot_chunks -17 -2 17 35` 在本地算出 4 × 4 个区块，不读取世界。
+
+| 技能 | 工具 | 示例 |
+|---|---|---|
+| `site-layout` | `plot_chunks`, `grid_snap`, `rotate_offset`, `mirror_build`, `laser_angles`, `bearing_intersection`, `grade_profile`, `diagonal_path`, `road_crossing`, `bridge_piers`, `square_check` | 建筑从 X-17 Z-2 到 X17 Z35 一共跨几个区块？ |
+| `shape-studio` | `cylinder_shell`, `sphere_shell`, `ellipse_rows`, `pyramid_layers`, `arch_profile`, `spiral_stair`, `hip_roof`, `pixel_polygon`, `checker_tiles`, `window_bays`, `excavate_pit` | 半径 8 高 12 厚 2 的圆筒两端封口需要多少方块？ |
+| `supply-line` | `line_bottleneck`, `feed_buffer`, `parallel_furnaces`, `nested_cargo`, `round_trip_time`, `reorder_level`, `cascade_craft`, `recipe_mix`, `reserve_yield`, `storage_partition` | 每分钟输入 240，4 台各处理 45，出口 150，哪里堵？ |
+| `market-plans` | `unit_offer`, `mixed_offer`, `commission_quote`, `break_even`, `loot_split`, `weighted_shares`, `event_teams`, `round_robin`, `drop_probability`, `attempt_budget` | 买够 90 个，16 个卖 30 和 64 个卖 105 哪种整包更省？ |
+| `timing-lab` | `container_signal`, `sorter_threshold`, `clock_alignment`, `pulse_train`, `binary_panel` | 27 格箱子每格能放 64，现有 648 个同类物品，比较器读数是多少？ |
+
+#### [玩家状态、装备与生涯](Player-Insights.md)（64 项）
+
+通过 Paper 读取提问者的状态、随身物品、个人进度或所在世界的规则。整理、取货与补给建议不会移动物品。
+
+| 技能 | 工具 | 示例 |
+|---|---|---|
+| `insight-advancement` | `advancement_branches`, `recent_unlocks`, `criterion_groups`, `advancement_tree`, `challenge_totals`, `recipe_unlock` | 我每条进度树分别完成了多少？ |
+| `insight-collection` | `banner_design`, `armor_trims`, `pot_motifs`, `book_copy`, `model_layers`, `firework_palette`, `map_copies`, `disc_library` | 这个旗帜的底色和图案叠放顺序是什么？ |
+| `insight-components` | `mining_component`, `weapon_traits`, `guard_rules`, `equip_fit`, `repair_inputs`, `modifier_list`, `enchant_profile`, `consume_profile` | 这把工具的基础挖掘速度和采集规则怎样？ |
+| `insight-kit` | `beacon_base`, `conduit_frame`, `library_budget`, `brewing_charge`, `portal_supply`, `eye_supply`, `armor_kit`, `lifesaver_stock` | 我的矿物方块够搭四层信标底座吗？ |
+| `insight-pack` | `pack_density`, `stack_conflicts`, `withdraw_plan`, `quick_refill`, `cargo_sort`, `bundle_manifest`, `box_manifest`, `palette_coverage` | 哪些材料占了我最多的格子？ |
+| `insight-records` | `transport_mix`, `station_history`, `raid_ledger`, `damage_ledger`, `trade_conversion`, `harvest_profile`, `milestone_gap`, `survival_streak` | 哪种坐骑和载具带我走得最远？ |
+| `insight-vitals` | `regen_diagnosis`, `reach_check`, `fall_exposure`, `hurt_window`, `use_progress`, `pose_fit`, `warden_alarm`, `underwater_work`, `locator_bounds`, `render_budget` | 饱食度看着还行，为什么我不自动回血？ |
+| `insight-world` | `respawn_policy`, `blast_policy`, `farm_limits`, `portal_wait`, `spawn_policy`, `weather_cycle`, `sleep_vote`, `damage_rules` | 我死后会保留背包吗，重生和珍珠有什么规则？ |
+
+#### [领地、社交与物品插件](Community-Plugins.md)（31 项）
+
+13 个可选适配器直接读取已启用插件的接口。玩家需要 `pandagpt.community` 并通过对应插件的权限检查。
+
+| 技能 | 工具 | 示例 |
+|---|---|---|
+| `huskclaims` | `huskclaims_here`, `huskclaims_blocks` | 脚下的 HuskClaims 地是子领地吗，归我吗？ |
+| `huskhomes` | `huskhomes_limits`, `huskhomes_warmup` | HuskHomes 最多能设几个家，几个免费？ |
+| `husktowns` | `husktowns_plot`, `husktowns_membership`, `husktowns_modes` | 我脚下是哪个 HuskTowns 城镇的地块，我能管理这块吗？ |
+| `residence` | `residence_here`, `residence_size`, `residence_market` | 这里的 Residence 领地叫什么，是我的吗？ |
+| `griefdefender` | `griefdefender_here`, `griefdefender_budget` | GriefDefender 把这里当荒野还是受保护地块？ |
+| `advancedregionmarket` | `arm_offer`, `arm_limits` | 脚下 AdvancedRegionMarket 地块卖掉了吗，一个周期标价多少？ |
+| `parties` | `parties_roster`, `parties_level` | 我的 Parties 队伍有多少人，还能招人吗？ |
+| `marriagemaster` | `marriage_status`, `marriage_privacy` | MarriageMaster 记录我在游戏里结婚了吗？ |
+| `ultracosmetics` | `cosmetics_slots`, `cosmetics_gadgets`, `cosmetics_treasure` | UltraCosmetics 现在给我装备了哪些类型的装扮？ |
+| `minepacks` | `minepacks_access`, `minepacks_space` | 这个世界允许打开 Minepacks 背包吗？ |
+| `slimefun` | `slimefun_identity`, `slimefun_research`, `slimefun_enchanting` | 我手里的粘液科技物品 ID 和配方类型是什么？ |
+| `breweryx` | `breweryx_seal`, `breweryx_distill`, `breweryx_effect` | 手里这瓶是 BreweryX 酿的酒吗，封存了吗？ |
+| `bolt` | `bolt_floor`, `bolt_mount` | 我站着的这块方块能上 Bolt 锁吗，已经锁住了吗？ |
+
+#### [PlaceholderAPI 专项集成](Expansion-Plugins.md)（53 项）
+
+22 个可选集成读取预设字段。需目标插件、PlaceholderAPI 和兼容的扩展均已启用，且玩家拥有 `pandagpt.pluginstats`。
+
+| 技能 | 工具 | 示例 |
+|---|---|---|
+| `advancedachievements` | `aach_collection`, `aach_workshop`, `aach_travel` | 我的 AdvancedAchievements 成就还有几项没解锁？ |
+| `ajparkour` | `ajpk_record`, `ajpk_traffic` | ajParkour 我这次还要跳多少下破个人纪录？ |
+| `alonsolevels` | `alonso_profile`, `alonso_progress` | 我的 AlonsoLevels 等级和累计经验各是多少？ |
+| `autorank` | `autorank_paths` | 我的 Autorank 哪些晋级路线在进行，哪些满足开启条件？ |
+| `basicquests` | `bquests_queue`, `bquests_first` | BasicQuests 我有几项任务，还完成过多少项？ |
+| `beautyquests` | `beauty_coverage`, `beauty_replays` | BeautyQuests 里我做过哪些比例的任务，还有几个进行中？ |
+| `bedwars1058` | `bw1058_winrate`, `bw1058_final_ratio`, `bw1058_objectives`, `bw1058_occupancy` | BedWars1058 我的总场次和胜率是多少？ |
+| `combatlogx` | `combatlogx_tag`, `combatlogx_penalties` | CombatLogX 我的战斗标记还剩几秒？ |
+| `deluxecombat` | `deluxe_rating`, `deluxe_kdr`, `deluxe_streak` | 我的 DeluxeCombat 排位和积分是多少？ |
+| `dungeonsxl` | `dxl_party`, `dxl_instances` | DungeonsXL 我的组、小队副本和当前层各有几人？ |
+| `mobhunting` | `hunting_profile`, `hunting_budget` | 我的 MobHunting 猎杀次数和排名是多少？ |
+| `mypet` | `mypet_growth`, `mypet_health` | MyPet 我现在这只宠物几级了，有多少经验？ |
+| `parkour` | `parkour_catalog`, `parkour_checkpoint`, `parkour_budget` | Parkour 我还有几条跑酷路线没完成？ |
+| `pvpmanager` | `pvp_tag`, `pvp_switch`, `pvp_protection` | PvPManager 我还在战斗锁定中吗，要等几秒？ |
+| `rankup` | `rankup_funding`, `rankup_prestige` | Rankup 我下一次升阶还差多少钱？ |
+| `screamingbedwars` | `sbw_lobby`, `sbw_record`, `sbw_objectives` | ScreamingBedWars 全部场地还有多少空位？ |
+| `statz` | `statz_build`, `statz_production`, `statz_combat` | Statz 我放了多少方块，比挖掉的多吗？ |
+| `tntrun` | `tntrun_results`, `tntrun_modes`, `tntrun_jumps` | TNTRun 我赢过几次，总胜率是多少？ |
+| `votingplugin` | `vote_history`, `vote_streak`, `vote_points_budget` | VotingPlugin 我这个月投了几票，和上个月相差多少？ |
+| `minechess` | `minechess_score` | MineChess 按赢一分、和半分算，我的棋局得分率是多少？ |
+| `spark` | `spark_tps_trend`, `spark_tick_trend` | spark 最近五秒的 TPS 比一分钟均值低了多少？ |
+| `plan` | `plan_activity`, `plan_ping`, `plan_sessions` | Plan 记录的活跃时长占活跃与挂机总时长的百分之几？ |
 
 ### 3.6.0 新增工具
 
-[166 项工具与参数](Tool-Reference.md) · [玩家工具](Player-Workbench.md) · [现场与工程](Field-Engineering.md) · [地图与选区](Atlas-Plugins.md) · [互通与语音](Network-Plugins.md) · [经济与 RPG](Gameplay-Plugins.md) · [全部插件](Plugin-Integrations.md)
+[玩家工具](Player-Workbench.md) · [现场与工程](Field-Engineering.md) · [地图与选区](Atlas-Plugins.md) · [互通与语音](Network-Plugins.md) · [经济与 RPG](Gameplay-Plugins.md) · [全部插件](Plugin-Integrations.md)
 
 | 技能 | 工具 | 示例 |
 |---|---|---|

@@ -8,6 +8,14 @@
 
 Player-facing and server-owner changes, configuration updates and upgrade notes, with the latest changes first.
 
+## 3.7.0 · Inspect, calculate and look up plugin data
+
+- Tools increase from 166 to 426 and skills from 80 to 135. Added 64 player insights, 65 crosshair checks, 47 calculators and 84 plugin tools. The 73 integrations comprise 51 direct adapters and 22 expansion profiles.
+- Added `panda tools new` and `panda calc`. The prompt prioritizes relevant authorized skills and retains name-based guide discovery. Reading a nearby target can surface material-specific checks.
+- Both `pandagpt.community` and `pandagpt.pluginstats` default to operators. The generic resolver now excludes the 22 managed expansion identifiers. Keep config version 3 and check custom skills and integration switches.
+
+[Offline handbook in Chinese](docs/handbook-3.7.0.zh.html) · [426 tools and parameters](docs/wiki/en/Tool-Reference.md) · [All 73 integrations](docs/wiki/en/Plugin-Integrations.md) · [Upgrade steps](docs/wiki/en/Installation.md)
+
 ## 3.6.0 · Plugin coverage and searchable tools
 
 - Added 19 optional integrations for 38 total. Seven cover maps, building and character state, six cover clients, HUDs and voice, and six cover gameplay plugins.
