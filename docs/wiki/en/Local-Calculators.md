@@ -14,7 +14,7 @@ All 47 calculators support natural questions and a local mode. Ask `panda how ma
 
 - `panda calc` lists up to six eligible templates. Use `panda calc 2` to change pages or `panda calc storage` to filter them. Click a template and edit the numbers before sending.
 - `panda calc plot_chunks` shows the input order and ranges. `panda calc plot_chunks -17 -2 17 35` returns 4 × 4 chunks.
-- Supply decimal integers in the listed order, separated by spaces or commas. Bounds are inclusive. Fractional results are rounded to four places where needed. Invalid inputs show a reusable example.
+- Supply decimal integers in the listed order, separated by spaces or commas. Chinese commas, enumeration commas and leading separators in pasted examples are also accepted. Bounds are inclusive. Fractional results are rounded to four places where needed. Invalid inputs show a reusable example.
 - Requires `pandagpt.use`. Control skills via `panda.agent.disabled_skills`. Explicit calculation calls no model and reads no inventory or world data. It cannot buy, place or dispatch commands. Model calls use the same validators and functions.
 - These are assumption-based estimates. Prices and odds come from inputs. No route, claim, placement or loot table is inspected.
 

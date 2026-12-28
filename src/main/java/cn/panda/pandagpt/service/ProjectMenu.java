@@ -36,7 +36,9 @@ final class ProjectMenu {
         boolean paging = pageAndQuery[0].matches("[0-9]{1,4}");
         int requested = paging ? Integer.parseInt(pageAndQuery[0]) : 1;
         if (paging) query = pageAndQuery.length == 1 ? "" : pageAndQuery[1];
-        var args = query.split("[\\s,、]+");
+        // Pasting Chinese examples can leave leading separators or a punctuation-only query.
+        query = query.replace('、', ' ').replace(',', ' ').strip();
+        var args = query.split("\\s+");
         Map<String, Plan> plans = new LinkedHashMap<>();
         for (var plan : ProjectTools.plans()) {
             if (!allowed.contains(plan.id())) continue;

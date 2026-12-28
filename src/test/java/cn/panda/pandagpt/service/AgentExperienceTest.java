@@ -715,6 +715,16 @@ class AgentExperienceTest {
     }
 
     @Test
+    void pastedCalculatorSeparatorsAreHandledLocally() throws Exception {
+        start(r -> new AiResponse("unexpected"), false);
+        ask("试算 ，、");
+        assertTrue(said().contains("第 1/"), said());
+        ask("试算 、区块覆盖，-17，-2、17，35");
+        assertTrue(said().contains("16"), said());
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
     void toolboxUsesLocalSearchAndShowsOnlyAccessibleTools() throws Exception {
         start(r -> new AiResponse("unexpected"), false);
         ask("功能 圆环");

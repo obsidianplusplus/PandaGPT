@@ -52,6 +52,24 @@ class ToolRouterTest {
     }
 
     @Test
+    void materialVariantsOfferSpecificInstructionsWithoutAnExtraSearch() {
+        var expected = Map.of(
+                "OAK_SAPLING", "sapling_stage",
+                "WAXED_OXIDIZED_COPPER_BULB", "bulb_latch",
+                "PINK_CANDLE", "candle_cluster",
+                "DETECTOR_RAIL", "rail_junction",
+                "SUSPICIOUS_GRAVEL", "brush_progress",
+                "END_PORTAL_FRAME", "frame_eye",
+                "BEACON", "beacon_base");
+        expected.forEach((material, tool) -> {
+            var router = route("你好");
+            assertFalse(names(router).contains(tool), material);
+            router.afterRead("inspect_target", material);
+            assertTrue(names(router).contains(tool), material);
+        });
+    }
+
+    @Test
     void closeInspectionPromotesPermittedToolsOnlyAfterAnActualRead() {
         tools.remove("sorter_threshold");
         var router = route("你好");

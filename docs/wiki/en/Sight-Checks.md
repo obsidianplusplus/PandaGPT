@@ -21,6 +21,18 @@ Single-target creature checks require `pandagpt.vision`. The nearby list limit `
 
 **Acceptance check**　Aim at a repeater set to delay four. Expect four redstone ticks or eight game ticks. Retry on stone to check mismatch handling, then revoke vision access and verify that the tools disappear from the player menu.
 
+### Follow up on an identified block
+
+Start with `panda What block am I pointing at?`. When `inspect_target` identifies a block within eight blocks, the assistant can surface authorized tools for its material. A check must still run to produce a reading. A specific question can skip the initial identification.
+
+| Target | Follow-up | Tool |
+|---|---|---|
+| Detector rail | Which way does this slope and is it powered? | `rail_junction` |
+| Waxed oxidized copper bulb | Is it lit and is it receiving power? | `bulb_latch` |
+| Suspicious gravel | How far along is brushing? | `brush_progress` |
+| End portal frame | Does this one already have an eye? | `frame_eye` |
+| Beacon | Can I afford four tiers? | `beacon_base` checks carried supplies only |
+
 ## Crops, hives and hatching · `sight-farming`
 
 | Tool | Reading and boundary | Example |
